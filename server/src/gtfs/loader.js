@@ -67,20 +67,29 @@ export class GtfsData {
     return this.serviceDates.get(ymd) ?? EMPTY;
   }
 
-  /** Formato concordato con il modulo di calcolo percorso. */
+  /**
+   * Formato concordato con il modulo di calcolo percorso. Memoizzato: stessa istanza finché
+   * non arriva una nuova versione del GTFS (il chiamante può confrontare per riferimento).
+   * shapes: Map(shapeId -> [[lat, lon], ...]).
+   */
   toRoutingInput() {
+    if (!this._routingInput) this._routingInput = this.#buildRoutingInput();
+    return this._routingInput;
+  }
+
+  #buildRoutingInput() {
     const stops = [...this.stops.values()].map((s) => ({ stopId: s.id, name: s.name, lat: s.lat, lon: s.lon }));
     const routes = [...this.routes.values()].map((r) => ({ routeId: r.id, shortName: r.shortName, longName: r.longName, color: r.color }));
     const trips = [];
     const stopTimes = [];
     for (const t of this.trips.values()) {
-      trips.push({ tripId: t.id, routeId: t.routeId, serviceId: t.serviceId, headsign: t.headsign });
+      trips.push({ tripId: t.id, routeId: t.routeId, serviceId: t.serviceId, headsign: t.headsign, directionId: t.directionId, shapeId: t.shapeId });
       const st = t.stopTimes;
       for (let i = 0; i < st.stopIds.length; i++) {
         stopTimes.push({ tripId: t.id, stopId: st.stopIds[i], seq: st.seq[i], arr: st.arr[i], dep: st.dep[i] });
       }
     }
-    return { stops, trips, routes, stopTimes, serviceDates: this.serviceDates };
+    return { stops, trips, routes, stopTimes, serviceDates: this.serviceDates, shapes: this.shapes };
   }
 }
 

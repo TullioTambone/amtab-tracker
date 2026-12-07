@@ -47,6 +47,8 @@ test('toRoutingInput nel formato concordato', () => {
   assert.ok(r.trips.find((t) => t.tripId === '7235').serviceId);
   assert.ok(r.stopTimes.length > 1000 && typeof r.stopTimes[0].arr === 'number');
   assert.ok(r.serviceDates instanceof Map);
+  assert.ok(r.shapes.get(r.trips.find((t) => t.tripId === '7235').shapeId));
+  assert.equal(g.toRoutingInput(), r); // memoizzato
 });
 
 test('ricerca: accenti, parole parziali, senza spazi, numero linea', () => {
