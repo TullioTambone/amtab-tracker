@@ -320,13 +320,12 @@ button.route-badge:active { transform: scale(.95); }
 .switch-row input[type='checkbox']:checked::after { transform: translateX(18px); }
 .style-sheet { max-height: 75%; }
 
-/* Mappa 8-bit: disegnata a bassa risoluzione, ingrandita senza sfumature e con pochi colori */
+/* Mappa 8-bit: disegnata a bassa risoluzione e ingrandita senza sfumature (i colori sono in map/retroStyle.js) */
 .map-retro {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  filter: url(#retro-palette) saturate(1.35) contrast(1.1);
 }
-:root[data-theme='dark'] .map-retro { filter: url(#retro-palette) saturate(1.2) brightness(.75); }
+:root[data-theme='dark'] .map-retro { filter: brightness(.7) saturate(1.1); }
 
 /* Pannello "Le tue fermate" sulla mappa */
 .nearby-panel {

@@ -40,3 +40,14 @@ export function useMapStyle() {
 
   return { id, style: MAP_STYLES.find((s) => s.id === id), buildings, choose, setBuildings };
 }
+
+/**
+ * Permette di aprire l'app con uno stile già scelto, es. /?stile=retro (utile per provare
+ * o condividere gli stili). Lo stile resta salvato come se fosse scelto dal selettore.
+ */
+export function applyStyleFromUrl() {
+  const p = new URLSearchParams(window.location.search);
+  const id = p.get('stile');
+  if (id && MAP_STYLES.some((s) => s.id === id)) localStorage.setItem(KEY, id);
+  if (p.has('palazzi')) localStorage.setItem(KEY_B, p.get('palazzi') === '0' ? '0' : '1');
+}

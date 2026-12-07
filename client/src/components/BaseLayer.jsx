@@ -5,6 +5,19 @@ import { useTheme } from '../theme/useTheme.js';
 import { useMapStyle } from '../theme/useMapStyle.js';
 import { MAP_TILES, OFM_ATTRIBUTION } from '../config.js';
 import { cssVar } from '../theme/cssVar.js';
+import { retroStyle } from '../map/retroStyle.js';
+
+const TRANSFORMS = { retro: retroStyle };
+
+/** URL dello stile, oppure lo stile già trasformato (scaricato e ridisegnato nel browser). */
+async function resolveStyle(def, theme) {
+  const url = typeof def.style === 'function' ? def.style(theme) : def.style;
+  const t = TRANSFORMS[def.transform];
+  if (!t) return url;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Stile non disponibile (${res.status})`);
+  return t(await res.json());
+}
 
 /**
  * Sfondo della mappa secondo lo stile scelto dall'utente (vedi MAP_STYLES in config.js).
@@ -66,12 +79,12 @@ function VectorLayer({ def, theme, buildings, onFail }) {
   useEffect(() => {
     let layer;
     let alive = true;
-    loadLibs()
-      .then(() => {
+    Promise.all([loadLibs(), resolveStyle(def, theme)])
+      .then(([, resolved]) => {
         if (!alive) return;
         if (!L.maplibreGL) throw new Error('Plugin MapLibre non disponibile');
         layer = L.maplibreGL({
-          style: typeof def.style === 'function' ? def.style(theme) : def.style,
+          style: resolved,
           pixelRatio: def.pixelRatio ?? window.devicePixelRatio,
           className: def.className,
           attributionControl: { customAttribution: OFM_ATTRIBUTION },
