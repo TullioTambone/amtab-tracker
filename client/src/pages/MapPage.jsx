@@ -11,6 +11,7 @@ import Icon from '../components/Icon.jsx';
 import LiveStatus from '../components/LiveStatus.jsx';
 import MapStyleSheet from '../components/MapStyleSheet.jsx';
 import NearbyPanel from '../components/NearbyPanel.jsx';
+import InstallButton from '../components/InstallButton.jsx';
 import { getRoute } from '../lib/api.js';
 import { useLiveVehicles } from '../lib/useLiveVehicles.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
@@ -229,6 +230,7 @@ export default function MapPage() {
           >
             <Icon name="locate" size={20} />
           </button>
+          <InstallButton />
         </div>
         <FlyOnFirstFix position={geo.position} onFix={(p) => setFlyTo([p.lat, p.lon])} />
 

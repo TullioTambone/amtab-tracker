@@ -47,6 +47,14 @@ export default function BaseLayer({ forceStyle }) {
   return <TileLayer key={theme} {...MAP_TILES[theme]} />;
 }
 
+/**
+ * Risoluzione della mappa vettoriale: i telefoni hanno spesso devicePixelRatio 3, che vuol dire
+ * disegnare 9 pixel per ogni punto. Oltre 2 la differenza non si vede ma la mappa diventa a scatti.
+ */
+function glPixelRatio() {
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
 let webgl;
 function webglAvailable() {
   if (webgl === undefined) {
@@ -98,7 +106,7 @@ function VectorLayer({ def, theme, buildings, onFail }) {
         const parts = def.crispLabels ? splitLabels(resolved) : { base: resolved };
         layer = L.maplibreGL({
           style: parts.base,
-          pixelRatio: def.pixelRatio ?? window.devicePixelRatio,
+          pixelRatio: def.pixelRatio ?? glPixelRatio(),
           className: def.className,
           attributionControl: { customAttribution: OFM_ATTRIBUTION },
           interactive: false,
@@ -122,7 +130,7 @@ function VectorLayer({ def, theme, buildings, onFail }) {
         if (parts.labels) {
           labels = L.maplibreGL({
             style: parts.labels,
-            pixelRatio: window.devicePixelRatio,
+            pixelRatio: glPixelRatio(),
             className: 'map-labels',
             attributionControl: false,
             interactive: false,

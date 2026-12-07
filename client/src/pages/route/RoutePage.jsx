@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MapContainer, useMapEvents } from 'react-leaflet';
 import Icon from '../../components/Icon.jsx';
 import BaseLayer from '../../components/BaseLayer.jsx';
 import Empty from '../../components/Empty.jsx';
-import PlaceField, { getPosition, saveRecent } from './PlaceField.jsx';
+import PlaceField, { MY_POSITION, saveRecent } from './PlaceField.jsx';
 import RouteLayers, { FitTo } from './RouteLayers.jsx';
 import Sheet from './Sheet.jsx';
 import NavView from './NavView.jsx';
@@ -12,6 +12,7 @@ import { ItineraryCard, ItineraryDetails } from './Itinerary.jsx';
 import { useRouteLive } from './useRouteLive.js';
 import { planRoute } from '../../lib/api.js';
 import { useLiveVehicles } from '../../lib/useLiveVehicles.js';
+import { useGeolocation } from '../../lib/useGeolocation.js';
 import { useNow } from '../../lib/hooks.js';
 import { BARI_CENTER } from '../../lib/geo.js';
 import { formatClock } from '../../lib/time.js';
@@ -68,12 +69,23 @@ function Planner({ from, to, time, update }) {
     if (other) setEditing(false);
   };
 
-  // Partenza di default: la posizione attuale.
+  // Partenza di default: la posizione del telefono. Usa la posizione condivisa con la mappa
+  // (immediata se già attiva) e chiede il permesso se serve; si ferma se l'utente sceglie
+  // un'altra partenza prima che arrivi.
+  const geo = useGeolocation();
+  const autoFrom = useRef(!from);
   useEffect(() => {
-    if (from) return;
-    getPosition().then((p) => update({ da: encodePlace(p) })).catch(() => {});
+    if (autoFrom.current) geo.locate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (from) autoFrom.current = false;
+    if (!autoFrom.current || !geo.position) return;
+    autoFrom.current = false;
+    update({ da: encodePlace({ lat: geo.position.lat, lon: geo.position.lon, name: MY_POSITION }) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo.position, from]);
+  const fromPlaceholder = !from && autoFrom.current && geo.pending ? 'Cerco la tua posizione…' : undefined;
 
   useEffect(() => {
     if (!from || !to) { setResult(null); return undefined; }
@@ -127,7 +139,7 @@ function Planner({ from, to, time, update }) {
           <BaseLayer />
           <FitTo points={mapPoints} padTop={editing ? 200 : 80} padBottom={padBottom} />
           <MapPicker active={!!picking} onPick={(p) => { setPlace(picking, p); setPicking(null); }} />
-          <RouteLayers itinerary={current} from={from} to={to} vehicles={vehicles} liveByTrip={byTrip} />
+          <RouteLayers itinerary={loading ? null : current} from={from} to={to} vehicles={vehicles} liveByTrip={byTrip} allBuses={loading || !current} />
         </MapContainer>
         {picking && (
           <div className="rp-pick">
@@ -141,7 +153,7 @@ function Planner({ from, to, time, update }) {
         {editing || !from || !to ? (
           <form className="rp-form" onSubmit={(e) => e.preventDefault()}>
             <div className="rp-fields">
-              <PlaceField label="Da" value={from} onChange={(p) => setPlace('da', p)} near={from ?? to} onPickOnMap={() => { setPicking('da'); setEditing(false); }} />
+              <PlaceField label="Da" value={from} placeholder={fromPlaceholder} onChange={(p) => setPlace('da', p)} near={from ?? to} onPickOnMap={() => { setPicking('da'); setEditing(false); }} />
               <PlaceField label="A" value={to} onChange={(p) => setPlace('a', p)} near={from} autoFocus={!to} onPickOnMap={() => { setPicking('a'); setEditing(false); }} />
             </div>
             <button type="button" className="icon-btn rp-swap" aria-label="Inverti partenza e arrivo" onClick={() => update({ da: encodePlace(to), a: encodePlace(from) })}>

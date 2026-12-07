@@ -58,7 +58,7 @@ export default function BusLayer({ vehicles, routesById, selectedId, onSelect, f
     }
     for (const [id, m] of markers.current) {
       if (!seen.has(id)) {
-        cancelAnimationFrame(m._raf);
+        stopAnim(m);
         m.remove();
         markers.current.delete(id);
       }
@@ -75,7 +75,7 @@ export default function BusLayer({ vehicles, routesById, selectedId, onSelect, f
   useEffect(
     () => () => {
       for (const m of markers.current.values()) {
-        cancelAnimationFrame(m._raf);
+        stopAnim(m);
         m.remove();
       }
       markers.current.clear();
@@ -86,19 +86,33 @@ export default function BusLayer({ vehicles, routesById, selectedId, onSelect, f
   return null;
 }
 
+// Un solo ciclo requestAnimationFrame per tutti i bus (invece di uno per marker):
+// con 50-60 bus che si muovono insieme il telefono lavora molto meno.
+const moving = new Map(); // marker -> { from, to, start, duration }
+let raf = 0;
+
+function frame(t) {
+  for (const [marker, a] of moving) {
+    const k = Math.min(1, (t - a.start) / a.duration);
+    const e = ease(k);
+    marker.setLatLng([a.from.lat + (a.to[0] - a.from.lat) * e, a.from.lng + (a.to[1] - a.from.lng) * e]);
+    if (k >= 1) moving.delete(marker);
+  }
+  raf = moving.size ? requestAnimationFrame(frame) : 0;
+}
+
+function stopAnim(marker) {
+  moving.delete(marker);
+}
+
 function animate(marker, to, duration) {
-  cancelAnimationFrame(marker._raf);
   const from = marker.getLatLng();
-  if (!duration || (from.lat === to[0] && from.lng === to[1])) {
+  // Niente animazione se la scheda non è visibile o il bus non si è mosso
+  if (!duration || document.hidden || (from.lat === to[0] && from.lng === to[1])) {
+    moving.delete(marker);
     marker.setLatLng(to);
     return;
   }
-  const start = performance.now();
-  const step = (t) => {
-    const k = Math.min(1, (t - start) / duration);
-    const e = ease(k);
-    marker.setLatLng([from.lat + (to[0] - from.lat) * e, from.lng + (to[1] - from.lng) * e]);
-    if (k < 1) marker._raf = requestAnimationFrame(step);
-  };
-  marker._raf = requestAnimationFrame(step);
+  moving.set(marker, { from, to, start: performance.now(), duration });
+  if (!raf) raf = requestAnimationFrame(frame);
 }

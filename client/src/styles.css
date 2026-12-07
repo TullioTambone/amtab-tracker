@@ -238,6 +238,7 @@ button.route-badge:active { transform: scale(.95); }
   display: flex; align-items: center; justify-content: center;
 }
 .fab-sm.on { color: var(--map-me); }
+.fab-sm.fab-install { color: var(--primary); }
 .map-status {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; margin-top: 8px; pointer-events: auto;
   background: var(--surface); color: var(--text); border: 1px solid var(--border);
