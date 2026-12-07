@@ -1,0 +1,3 @@
+Sottoinsieme del GTFS AMTAB (versione 20261130-20261222) per test e modalita fixtures:
+corse dei feed realtime di esempio + linee 33 e 02/ (SERVICE_ID_2). Le date di
+calendar_dates sono spostate al 20-21/03/2026 per combaciare con i feed di esempio.
