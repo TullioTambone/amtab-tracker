@@ -6,6 +6,8 @@ import { feedTimestamp, normalizeTripUpdates, normalizeVehicles } from './normal
 import { GtfsStore } from './gtfs/store.js';
 import { BearingTracker } from './realtime.js';
 import { createApp } from './app.js';
+import { createRoutingRouter } from './routing/router.js';
+import { createGeocoder } from './routing/geocode.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -57,7 +59,15 @@ vehicles.start();
 tripUpdates.start();
 gtfsStore.start();
 
-const app = createApp({ vehicles, tripUpdates, gtfsStore, bearings, clock: () => clock(), config });
+// Calcolo percorso: usa gli orari dello store GTFS (input memoizzato, cambia solo con un nuovo GTFS).
+const routing = createRoutingRouter({
+  getRoutingInput: () => gtfsStore.get()?.toRoutingInput() ?? null,
+  tripUpdates,
+  geocoder: createGeocoder({ provider: config.geocoder, userAgent: config.geocoderUserAgent }),
+  clock: () => clock(),
+});
+
+const app = createApp({ vehicles, tripUpdates, gtfsStore, bearings, clock: () => clock(), config, extend: (api) => api.use(routing) });
 const server = app.listen(config.port, () => {
   console.log(`AMTAB server su http://localhost:${config.port} (sorgente: ${config.feedSource}, polling ${config.pollIntervalMs} ms)`);
 });

@@ -63,3 +63,22 @@ Gli id di linea possono contenere `/` (es. `02/`): usare `encodeURIComponent`.
 - In modalità fixtures l'orologio del server parte dall'orario dei feed di esempio (21/03/2026), e
   `fixtures/gtfs` è un sottoinsieme del GTFS reale con le date spostate a quel giorno.
 - Il server deve poter raggiungere `avl.amtab.it` e `www.amtabservizio.it`: da verificare su Hostinger.
+- `/api/stops` e `/api/routes` non ci sono ancora: richiedono il GTFS statico, che va procurato.
+
+## Calcolo percorso (`src/routing/`)
+
+Ricerca "come arrivo" porta a porta con bus AMTAB: a piedi fino a una fermata, uno o più bus (max 3 cambi), a piedi fino alla destinazione.
+
+| Endpoint | Risposta |
+|---|---|
+| `GET /api/route?from=lat,lon&to=lat,lon[&time=ISO][&fromName=][&toName=]` | `{from, to, requestedTime, serviceDate, hasService, itineraries:[{departureTime, arrivalTime, durationSec, transfers, walkMeters, walkOnly, legs:[…]}]}` |
+| `GET /api/geocode?q=testo[&lat=&lon=]` | `[{type:'place'|'stop', name, detail, lat, lon, stopId?}]` (luoghi OSM a Bari + fermate AMTAB) |
+
+Tappe: `{mode:'walk', from, to, departureTime, arrivalTime, durationSec, distanceM}` oppure `{mode:'bus', routeId, routeShortName, routeLongName, routeColor, tripId, headsign, from, to, departureTime, arrivalTime, numStops, stops:[{stopId,name,lat,lon,time}], realtime:{delaySec, vehicleId, updatedAt}|null}`.
+
+- **Algoritmo**: RAPTOR (`raptor.js`) sugli orari del GTFS statico; restituisce le soluzioni migliori per orario di arrivo e numero di bus, più le partenze successive. Sul GTFS reale (1107 fermate, 4277 corse) costruisce gli indici in ~0,25 s e risponde in ~4 ms (max ~20 ms).
+- **A piedi**: 1,2 m/s con fattore 1,3 sulla linea d'aria; fermate entro 800 m (si allarga fino a 2 km se non ne trova); cambi a piedi entro 400 m; 60 s di margine per cambiare bus. Si esce "il più tardi possibile" rispetto al primo bus.
+- **Orari**: fuso Europe/Rome, corse dopo mezzanotte del giorno di servizio precedente incluse.
+- **Live**: se il feed GTFS-RT ha la corsa, la tappa bus riporta il ritardo (`realtime`).
+- **Geocoding**: Photon (komoot) di default, `GEOCODER=nominatim` in alternativa (Nominatim vieta l'autocompletamento). Cache 24 h, 1 richiesta per volta, User-Agent configurabile con `GEOCODER_USER_AGENT`. Se il servizio non risponde vengono restituite almeno le fermate.
+- **Dati**: gli stessi orari dello store GTFS (`gtfsStore.get().toRoutingInput()`); gli indici si ricostruiscono quando arriva un nuovo GTFS. Finché il GTFS non è caricato `/api/route` risponde 503.

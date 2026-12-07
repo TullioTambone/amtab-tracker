@@ -85,6 +85,12 @@ export default function StopPage() {
           </Link>
         )}
 
+        {stop && Number.isFinite(stop.lat) && (
+          <Link className="btn primary block directions-btn" to={`/percorso?a=${encodeURIComponent(`${stop.lat},${stop.lon},${stop.name}`)}`}>
+            <Icon name="route" size={18} /> Portami qui
+          </Link>
+        )}
+
         {stop?.routes?.length > 0 && (
           <section>
             <h2 className="section-title small">Linee che passano qui</h2>

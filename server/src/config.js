@@ -27,5 +27,9 @@ export function loadConfig(env = process.env) {
     corsOrigin: env.CORS_ORIGIN || '',
     // Cartella della build del frontend da servire (opzionale).
     clientDist: env.CLIENT_DIST || '',
+    // Geocoding: "photon" (default, adatto alla ricerca mentre si digita) o "nominatim".
+    geocoder: env.GEOCODER === 'nominatim' ? 'nominatim' : 'photon',
+    // I servizi OSM chiedono un User-Agent che identifichi l'app (meglio con un contatto).
+    geocoderUserAgent: env.GEOCODER_USER_AGENT || 'amtab-tracker/0.1 (PWA trasporti Bari)',
   };
 }

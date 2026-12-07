@@ -34,3 +34,21 @@ function once(path) {
 }
 export const getAllStops = once('/stops');
 export const getRoutes = once('/routes');
+
+// --- Calcolo percorso ---------------------------------------------------------
+
+/** Luoghi e fermate che corrispondono al testo. `near` (opzionale) dà priorità ai risultati vicini. */
+export function geocode(q, { near, signal } = {}) {
+  const p = new URLSearchParams({ q });
+  if (near) { p.set('lat', near.lat); p.set('lon', near.lon); }
+  return get(`/geocode?${p}`, { signal });
+}
+
+/** Itinerari da `from` a `to` ({lat, lon, name?}); `time` ISO opzionale (default: adesso). */
+export function planRoute(from, to, { time, signal } = {}) {
+  const p = new URLSearchParams({ from: `${from.lat},${from.lon}`, to: `${to.lat},${to.lon}` });
+  if (from.name) p.set('fromName', from.name);
+  if (to.name) p.set('toName', to.name);
+  if (time) p.set('time', time);
+  return get(`/route?${p}`, { signal });
+}

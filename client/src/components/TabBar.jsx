@@ -4,6 +4,7 @@ import Icon from './Icon.jsx';
 const TABS = [
   { to: '/', label: 'Vicino a me', icon: 'near', end: true },
   { to: '/mappa', label: 'Mappa', icon: 'map' },
+  { to: '/percorso', label: 'Percorso', icon: 'route' },
   { to: '/cerca', label: 'Cerca', icon: 'search' },
 ];
 

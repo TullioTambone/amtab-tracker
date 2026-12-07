@@ -47,3 +47,7 @@ I campi aggiuntivi sono facoltativi: senza, l'interfaccia li nasconde. Gli id li
 - Il backend serve anche i file di `dist/` sullo stesso dominio (niente CORS). Su Hostinger va servito in HTTPS, requisito per service worker e geolocalizzazione.
 - `speed` è mostrata in km/h come nell'app Flutter (il feed AMTAB non dichiara l'unità).
 - I dati realtime (`/api/vehicles`, `/arrivals`) non vengono messi in cache dal service worker; fermate e linee sì (NetworkFirst), così come le tile della mappa.
+
+## Come arrivo? (`/percorso`, scheda "Percorso")
+
+Ricerca percorso tipo Google Maps: campi **Da**/**A** con suggerimenti (posizione attuale, luoghi recenti, luoghi OSM e fermate), scelta del punto toccando la mappa, "Parti adesso" o a un orario, elenco itinerari con "Esci tra x min", dettaglio passo passo e tracciato del bus lungo le strade. Partenza e arrivo stanno nell'URL (`?da=lat,lon,nome&a=…&ora=ISO`), quindi il link si può condividere. Dalla pagina di una fermata, "Portami qui" apre la ricerca con quella destinazione. Usa `GET /api/route` e `GET /api/geocode` (vedi README del server).
