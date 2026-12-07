@@ -18,13 +18,18 @@ export const STALE_VEHICLE_MS = 3 * 60 * 1000;
 export const STOPS_MIN_ZOOM = 16;
 
 /**
- * Sfondi mappa per tema. CARTO (stile minimal) richiede attribuzione ed è gratuito
- * per uso non commerciale/limitato; per sostituirlo basta cambiare gli URL qui.
- * Alternativa: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'.
+ * Sfondi mappa per tema. Tile standard di OpenStreetMap: gratuite e senza chiave
+ * (policy: uso moderato, attribuzione obbligatoria). Il tema scuro usa le stesse tile
+ * scurite via CSS (classe .tiles-dark in styles.css).
+ * Nota: i basemap CARTO usati prima ora restituiscono "API KEY REQUIRED".
+ * Per cambiare provider basta modificare gli URL qui (es. un servizio con chiave in produzione).
  */
-const CARTO_ATTR =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const OSM = {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  maxZoom: 19,
+};
 export const MAP_TILES = {
-  light: { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', attribution: CARTO_ATTR },
-  dark: { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', attribution: CARTO_ATTR },
+  light: OSM,
+  dark: { ...OSM, className: 'tiles-dark' },
 };

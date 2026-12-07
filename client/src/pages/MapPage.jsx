@@ -134,7 +134,7 @@ export default function MapPage() {
     <div className="page with-tabs map-page">
       <div className="map-wrap">
         <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map" preferCanvas>
-          <TileLayer key={theme} url={MAP_TILES[theme].url} attribution={MAP_TILES[theme].attribution} maxZoom={20} />
+          <TileLayer key={theme} {...MAP_TILES[theme]} />
           <MapEvents onView={setView} onClick={() => { setSelectedStop(null); setSelectedVehicle(null); setFollow(false); }} />
           <Fly to={flyTo} />
           {shapes.length > 0 && <FitShapes shapes={shapes} />}

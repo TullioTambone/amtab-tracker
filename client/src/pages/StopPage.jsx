@@ -78,7 +78,7 @@ export default function StopPage() {
         {stop && Number.isFinite(stop.lat) && (
           <Link to={`/mappa?fermata=${encodeURIComponent(id)}`} className="mini-map card" aria-label="Apri sulla mappa">
             <MapContainer center={[stop.lat, stop.lon]} zoom={17} zoomControl={false} dragging={false} scrollWheelZoom={false} doubleClickZoom={false} touchZoom={false} keyboard={false} attributionControl={false} className="map">
-              <TileLayer key={theme} url={MAP_TILES[theme].url} />
+              <TileLayer key={theme} {...MAP_TILES[theme]} />
               <CircleMarker center={[stop.lat, stop.lon]} radius={9} pathOptions={{ color: '#fff', weight: 3, fillColor: cssVar('--map-stop'), fillOpacity: 1 }} />
             </MapContainer>
             <span className="mini-map-label"><Icon name="map" size={16} /> Vedi sulla mappa</span>
