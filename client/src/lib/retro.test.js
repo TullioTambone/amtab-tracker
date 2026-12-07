@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { retroStyle, RETRO_PALETTE as P } from '../map/retroStyle.js';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import { retroStyle, splitLabels as split, RETRO_PALETTE as P } from '../map/retroStyle.js';
 
 const base = {
   version: 8,
@@ -57,4 +58,15 @@ test('retroStyle: texture pixel e scritte maiuscole', async () => {
     for (let i = 0; i < img.data.length; i += 4) assert.notDeepEqual([...img.data.slice(i, i + 3)], [255, 0, 255], `${name}: colore mancante`);
   }
   assert.equal(patternImage('nope'), null);
+});
+
+test('retroStyle: lo stile risultante è valido per MapLibre (altrimenti la mappa resta vuota)', () => {
+  const st = { ...base, glyphs: 'https://x/{fontstack}/{range}.pbf' };
+  for (const patterns of [true, false]) {
+    const r = retroStyle(st, { patterns });
+    assert.deepEqual(validateStyleMin(r).map((e) => e.message), []);
+    const { base: b, labels } = split(r);
+    assert.deepEqual(validateStyleMin(b).map((e) => e.message), []);
+    assert.deepEqual(validateStyleMin(labels).map((e) => e.message), []);
+  }
 });

@@ -70,7 +70,10 @@ export function retroStyle(style, { palette: P = RETRO_PALETTE, patterns = true 
           : { 'fill-color': P.building, 'fill-outline-color': P.buildingEdge, 'fill-antialias': false };
         layers.push(l);
         // Bordo scuro dei palazzi, come nei giochi a tile
-        layers.push({ id: `${id}-retro-edge`, type: 'line', source: l.source, 'source-layer': sl, minzoom: 15, filter: l.filter, layout: { visibility: l.layout.visibility ?? 'visible' }, paint: { 'line-color': P.buildingEdge, 'line-width': 1.5 } });
+        const edge = { id: `${id}-retro-edge`, type: 'line', source: l.source, 'source-layer': sl, minzoom: 15, layout: { visibility: l.layout.visibility ?? 'visible' }, paint: { 'line-color': P.buildingEdge, 'line-width': 1.5 } };
+        // Niente chiavi undefined: MapLibre scarterebbe tutto lo stile ("filter: array expected")
+        if (l.filter) edge.filter = l.filter;
+        layers.push(edge);
         continue;
       } else if (sl === 'transportation' || sl === 'aeroway') c = [P.roadSmall];
       else if (/glacier|ice/.test(id)) c = ['#e8f4ff'];
