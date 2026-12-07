@@ -26,7 +26,7 @@ export function getPosition() {
 }
 
 /** Campo "Da"/"A" con suggerimenti: posizione attuale, mappa, luoghi recenti, luoghi e fermate trovati. */
-export default function PlaceField({ label, value, onChange, near, autoFocus, onPickOnMap }) {
+export default function PlaceField({ label, value, onChange, near, autoFocus, onPickOnMap, placeholder }) {
   const [text, setText] = useState(value?.name ?? '');
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState([]);
@@ -71,7 +71,7 @@ export default function PlaceField({ label, value, onChange, near, autoFocus, on
           type="search"
           value={text}
           autoFocus={autoFocus}
-          placeholder="Indirizzo, luogo o fermata"
+          placeholder={placeholder ?? 'Indirizzo, luogo o fermata'}
           onFocus={(e) => { setOpen(true); e.target.select(); }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onChange={(e) => { setText(e.target.value); setOpen(true); }}

@@ -26,15 +26,17 @@ export function FitTo({ points, padTop = 30, padBottom = 30, maxZoom = 17 }) {
  * Disegna un itinerario: tratti a piedi tratteggiati, bus col colore della linea,
  * fermate di salita/discesa, partenza/arrivo e i bus live delle linee usate.
  */
-export default function RouteLayers({ itinerary, from, to, activeLeg = null, vehicles = [], liveByTrip, selectedVehicleId }) {
+export default function RouteLayers({ itinerary, from, to, activeLeg = null, vehicles = [], liveByTrip, selectedVehicleId, allBuses = false }) {
   const legs = itinerary?.legs ?? [];
   const busLegs = legs.filter((l) => l.mode === 'bus');
 
-  // Bus da mostrare: quelli delle linee dell'itinerario (il tuo bus in evidenza).
+  // Bus da mostrare: quelli delle linee dell'itinerario (il tuo bus in evidenza);
+  // senza itinerario (ricerca in corso o nessuna destinazione) tutti i bus AMTAB.
   const shown = useMemo(() => {
+    if (allBuses) return vehicles;
     const routes = new Set(busLegs.map((l) => l.routeId));
     return vehicles.filter((v) => routes.has(v.routeId));
-  }, [vehicles, busLegs]);
+  }, [vehicles, busLegs, allBuses]);
 
   const mainVehicle = useMemo(() => {
     if (selectedVehicleId) return selectedVehicleId;
