@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { retroStyle, RETRO_PALETTE as P } from '../map/retroStyle.js';
+
+const base = {
+  version: 8,
+  sources: { openmaptiles: { type: 'vector', url: 'x' } },
+  layers: [
+    { id: 'background', type: 'background', paint: { 'background-color': '#f8f4f0' } },
+    { id: 'water', type: 'fill', source: 'openmaptiles', 'source-layer': 'water', paint: { 'fill-color': '#a0c8f0' } },
+    { id: 'building', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: { 'fill-color': '#ddd' } },
+    { id: 'building-top', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', paint: {} },
+    { id: 'highway-primary', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-width': 1 } },
+    { id: 'highway-primary-casing', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', paint: { 'line-width': 2 } },
+    { id: 'road_oneway', type: 'symbol', source: 'openmaptiles', 'source-layer': 'transportation', layout: {} },
+    { id: 'label_city', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', layout: { 'text-field': '{name}' }, paint: {} },
+  ],
+};
+
+test('retroStyle: palette, strade spesse, meno dettagli, originale intatto', () => {
+  const r = retroStyle(base);
+  const by = Object.fromEntries(r.layers.map((l) => [l.id, l]));
+  assert.equal(by.background.paint['background-color'], P.grass);
+  assert.equal(by.water.paint['fill-color'], P.water);
+  assert.equal(by.building.paint['fill-color'], P.building);
+  assert.ok(!by['building-top'] && !by.road_oneway);
+  assert.equal(by['highway-primary'].paint['line-color'], P.roadMid);
+  assert.equal(by['highway-primary-casing'].paint['line-color'], P.casing);
+  assert.equal(by['highway-primary'].paint['line-width'][0], 'interpolate');
+  assert.equal(by.label_city.paint['text-halo-color'], P.halo);
+  assert.equal(base.layers[0].paint['background-color'], '#f8f4f0');
+});

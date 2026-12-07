@@ -15,7 +15,7 @@ Tema chiaro, scuro o automatico (pulsante in alto). Preferiti e recenti sono sal
 
 - **Colori**: `src/theme/theme.css`. Le variabili `--brand-*` (rosso e bianco del Bari) alimentano entrambi i temi; i singoli token (`--bg`, `--surface`, `--primary`, …) sono definiti per tema.
 - **Comportamento**: `src/config.js` (nome app, intervalli di aggiornamento, raggio "vicino a me", sfondi mappa).
-- **Stili mappa**: `MAP_STYLES` in `src/config.js`. Minimal (chiara/scura secondo il tema), Dettagliata, Colorata, Notte blu e 8-bit usano gli stili vettoriali gratuiti di [OpenFreeMap](https://openfreemap.org) (senza chiave) disegnati con MapLibre GL dentro Leaflet; la libreria si scarica solo quando serve. "8-bit" disegna la mappa a bassa risoluzione con pochi colori (filtro `#retro-palette` in `index.html`). Interruttore "Palazzi" per gli stili vettoriali. Se WebGL non c'è o lo stile non si carica, si torna alle tile OSM. Nelle mappe usare `<BaseLayer />` invece di `<TileLayer>`.
+- **Stili mappa**: `MAP_STYLES` in `src/config.js`. Minimal (chiara/scura secondo il tema), Dettagliata, Colorata, Notte blu e 8-bit usano gli stili vettoriali gratuiti di [OpenFreeMap](https://openfreemap.org) (senza chiave) disegnati con MapLibre GL dentro Leaflet; la libreria si scarica solo quando serve. "8-bit" ridisegna lo stile "bright" con palette da videogioco e strade spesse (`src/map/retroStyle.js`) e lo disegna a bassa risoluzione senza sfumature. Per aprire l'app con uno stile già scelto: `/?stile=auto|liberty|bright|fiord|retro|classic` (anche `&palazzi=0`). Interruttore "Palazzi" per gli stili vettoriali. Se WebGL non c'è o lo stile non si carica, si torna alle tile OSM. Nelle mappe usare `<BaseLayer />` invece di `<TileLayer>`.
 
 ## Comandi
 
