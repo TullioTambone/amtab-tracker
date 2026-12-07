@@ -4,7 +4,7 @@ export const APP_NAME = 'AMTAB Bari';
 
 /** Aggiornamenti periodici (ms). */
 export const REFRESH = {
-  vehicles: 10000, // posizioni bus
+  vehicles: 5000, // posizioni bus (il server legge il feed AMTAB ogni 10 s)
   arrivals: 30000, // passaggi in fermata
 };
 
@@ -33,3 +33,25 @@ export const MAP_TILES = {
   light: OSM,
   dark: { ...OSM, className: 'tiles-dark' },
 };
+
+/**
+ * Stili mappa selezionabili dall'utente (pulsante "Stile mappa" sulla mappa).
+ * - raster: tile immagine (Leaflet TileLayer).
+ * - vector: stile MapLibre GL (caricato solo quando serve). Gli stili OpenFreeMap sono
+ *   gratuiti, senza chiave e senza limiti dichiarati; attribuzione obbligatoria.
+ * `style` può essere una funzione del tema ('light' | 'dark').
+ * `pixelRatio` < 1 disegna la mappa a bassa risoluzione: con la classe map-retro diventa "8-bit".
+ */
+const OFM = 'https://tiles.openfreemap.org/styles';
+export const OFM_ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
+
+export const MAP_STYLES = [
+  { id: 'auto', name: 'Minimal', desc: 'Pulita, chiara o scura come l\'app', kind: 'vector', style: (t) => `${OFM}/${t === 'dark' ? 'dark' : 'positron'}`, swatch: ['#f2f2f2', '#d9d9d9', '#2b2b2b'] },
+  { id: 'liberty', name: 'Dettagliata', desc: 'Strade, parchi, negozi e palazzi', kind: 'vector', style: `${OFM}/liberty`, swatch: ['#f8f4f0', '#b8d8a0', '#e9ac77'] },
+  { id: 'bright', name: 'Colorata', desc: 'Colori vivaci, ottima al sole', kind: 'vector', style: `${OFM}/bright`, swatch: ['#f8f4f0', '#a0c8f0', '#fc8'] },
+  { id: 'fiord', name: 'Notte blu', desc: 'Scura con toni blu', kind: 'vector', style: `${OFM}/fiord`, swatch: ['#45516e', '#38435c', '#8ea3c4'] },
+  { id: 'retro', name: '8-bit', desc: 'Pixel e pochi colori, stile videogioco', kind: 'vector', style: `${OFM}/bright`, pixelRatio: 0.3, className: 'map-retro', swatch: ['#7bd36a', '#3b8fe0', '#f5d33b'] },
+  { id: 'classic', name: 'Classica OSM', desc: 'Le tile standard di OpenStreetMap', kind: 'raster', swatch: ['#f2efe9', '#aad3df', '#e892a2'] },
+];
+export const DEFAULT_MAP_STYLE = 'auto';

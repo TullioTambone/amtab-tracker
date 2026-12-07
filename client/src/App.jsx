@@ -1,5 +1,4 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import HomePage from './pages/HomePage.jsx';
 import MapPage from './pages/MapPage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import StopPage from './pages/StopPage.jsx';
@@ -8,13 +7,15 @@ import OfflineBanner from './components/OfflineBanner.jsx';
 import RoutePage from './pages/RoutePage.jsx';
 
 export default function App() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const showTabs = !pathname.startsWith('/fermata/');
   return (
     <>
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/mappa" element={<MapPage />} />
+        <Route path="/" element={<MapPage />} />
+        {/* Vecchio indirizzo della mappa: mantiene i parametri (?linea=, ?fermata=) */}
+        <Route path="/mappa" element={<Navigate to={{ pathname: '/', search: location.search }} replace />} />
         <Route path="/cerca" element={<SearchPage />} />
         <Route path="/fermata/:id" element={<StopPage />} />
         <Route path="/percorso" element={<RoutePage />} />

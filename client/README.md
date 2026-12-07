@@ -2,10 +2,10 @@
 
 Frontend React (Vite) installabile come PWA. Replica le schermate dell'app Flutter `amtab_bari_tracker`:
 
-Tre sezioni nella barra in basso:
+Schede nella barra in basso:
 
-- **Vicino a me** (`/`): fermate preferite e fermate entro 700 m, ognuna con i prossimi bus raggruppati per linea e destinazione, aggiornati ogni 30 s. Senza posizione propone di attivarla o di cercare.
-- **Mappa** (`/mappa`): bus in tempo reale con movimento animato tra un aggiornamento e l'altro e freccia di direzione; filtro per linea (`?linea=ID`) con percorso e fermate della linea; tocco su un bus per destinazione, ritardo, prossima fermata e "Segui il bus"; tocco su una fermata per i prossimi passaggi; i bus con posizione vecchia sono sbiaditi.
+- **Mappa** (`/`, prima schermata): bus in tempo reale (aggiornati ogni 5 s, movimento animato e freccia di direzione); filtro per linea (`?linea=ID`, il vecchio `/mappa?…` reindirizza qui) con percorso e fermate; tocco su un bus o su una fermata per i dettagli. In basso il pannello richiudibile **Le tue fermate**: preferite e vicine (entro 700 m) con i prossimi bus. Pulsante **Stile mappa** per scegliere lo sfondo.
+- **Percorso** (`/percorso`): calcolo del percorso.
 - **Cerca** (`/cerca`): fermate (nome, via, codice palina, ignora accenti) e linee in un'unica ricerca, ricerche recenti, elenco di tutte le linee.
 - **Fermata** (`/fermata/:id`): linee che passano, prossimi bus "Per linea" o "In ordine di arrivo", ritardo, a quante fermate è il bus, distanza a piedi, preferito.
 
@@ -15,7 +15,7 @@ Tema chiaro, scuro o automatico (pulsante in alto). Preferiti e recenti sono sal
 
 - **Colori**: `src/theme/theme.css`. Le variabili `--brand-*` (rosso e bianco del Bari) alimentano entrambi i temi; i singoli token (`--bg`, `--surface`, `--primary`, …) sono definiti per tema.
 - **Comportamento**: `src/config.js` (nome app, intervalli di aggiornamento, raggio "vicino a me", sfondi mappa).
-- **Sfondo mappa**: CARTO Positron / Dark Matter, scelti per lo stile minimal. Sono gratuiti con attribuzione per uso limitato; con traffico reale valutare un piano CARTO, MapTiler o tile proprie (basta cambiare gli URL in `config.js`).
+- **Stili mappa**: `MAP_STYLES` in `src/config.js`. Minimal (chiara/scura secondo il tema), Dettagliata, Colorata, Notte blu e 8-bit usano gli stili vettoriali gratuiti di [OpenFreeMap](https://openfreemap.org) (senza chiave) disegnati con MapLibre GL dentro Leaflet; la libreria si scarica solo quando serve. "8-bit" disegna la mappa a bassa risoluzione con pochi colori (filtro `#retro-palette` in `index.html`). Interruttore "Palazzi" per gli stili vettoriali. Se WebGL non c'è o lo stile non si carica, si torna alle tile OSM. Nelle mappe usare `<BaseLayer />` invece di `<TileLayer>`.
 
 ## Comandi
 

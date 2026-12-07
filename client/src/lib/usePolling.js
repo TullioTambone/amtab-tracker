@@ -1,31 +1,47 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
 /**
- * Esegue `fetcher` subito e poi ogni `intervalMs`, in pausa quando la scheda
- * non è visibile. Se `fetcher` è null non fa nulla.
+ * Esegue `fetcher` subito e poi ogni `intervalMs`, finché il componente è montato.
+ *
+ * Robustezza (prima il polling poteva fermarsi e serviva ricaricare la pagina):
+ * - ogni richiesta ha un timeout: una connessione appesa non blocca più il ciclo;
+ * - il ciclo è un timer indipendente dalla richiesta, con un controllo che lo
+ *   rilancia se per qualche motivo si è fermato (es. app sospesa dal telefono);
+ * - riparte subito quando l'app torna visibile, riprende il focus o torna online;
+ * - dopo un errore riprova più spesso, poi rallenta (fino all'intervallo normale).
+ * Se `fetcher` è null non fa nulla.
  */
-export function usePolling(fetcher, intervalMs, deps = []) {
+export function usePolling(fetcher, intervalMs, deps = [], { timeoutMs } = {}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(null);
   const ctrl = useRef(null);
+  const lastRun = useRef(0);
+  const failures = useRef(0);
+  const timeout = timeoutMs ?? Math.max(5000, Math.min(intervalMs, 15000));
 
   const refresh = useCallback(async () => {
     if (!fetcher) return;
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
+    const timer = setTimeout(() => c.abort(new DOMException('Timeout', 'TimeoutError')), timeout);
+    lastRun.current = Date.now();
     setLoading(true);
     try {
       const d = await fetcher({ signal: c.signal });
-      if (c.signal.aborted) return;
+      if (ctrl.current !== c) return;
+      failures.current = 0;
       setData(d);
       setError(null);
       setLastUpdate(new Date());
     } catch (e) {
-      if (e.name !== 'AbortError') setError(e);
+      if (ctrl.current !== c) return; // sostituita da una richiesta più recente
+      failures.current += 1;
+      setError(c.signal.reason?.name === 'TimeoutError' ? new Error('Il server non risponde') : e);
     } finally {
+      clearTimeout(timer);
       if (ctrl.current === c) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -33,20 +49,36 @@ export function usePolling(fetcher, intervalMs, deps = []) {
 
   useEffect(() => {
     if (!fetcher) return undefined;
-    let timer;
-    let stopped = false;
-    const tick = async () => {
-      if (document.visibilityState === 'visible') await refresh();
-      if (!stopped) timer = setTimeout(tick, intervalMs);
+    let alive = true;
+    const due = () => {
+      const wait = failures.current ? Math.min(intervalMs, 2000 * 2 ** (failures.current - 1)) : intervalMs;
+      return Date.now() - lastRun.current >= wait;
     };
-    tick();
-    const onVis = () => document.visibilityState === 'visible' && refresh();
-    document.addEventListener('visibilitychange', onVis);
+    const visible = () => document.visibilityState === 'visible';
+    const tick = () => {
+      if (alive && visible() && due()) refresh();
+    };
+    refresh();
+    // Controllo frequente e leggero: avvia una richiesta solo quando è "dovuta".
+    const id = setInterval(tick, 1000);
+    const wake = () => {
+      if (!visible()) return;
+      // Al ritorno nell'app aggiorna subito se l'ultimo dato non è recentissimo.
+      if (Date.now() - lastRun.current > 2000) refresh();
+    };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', wake);
+    window.addEventListener('online', wake);
+    window.addEventListener('pageshow', wake);
     return () => {
-      stopped = true;
-      clearTimeout(timer);
+      alive = false;
+      clearInterval(id);
       ctrl.current?.abort();
-      document.removeEventListener('visibilitychange', onVis);
+      ctrl.current = null;
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('focus', wake);
+      window.removeEventListener('online', wake);
+      window.removeEventListener('pageshow', wake);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh, intervalMs]);

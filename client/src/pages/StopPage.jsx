@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { MapContainer, TileLayer, CircleMarker } from 'react-leaflet';
+import { MapContainer, CircleMarker } from 'react-leaflet';
+import BaseLayer from '../components/BaseLayer.jsx';
 import TopBar from '../components/TopBar.jsx';
 import RouteBadge from '../components/RouteBadge.jsx';
 import ArrivalGroups, { stopsAwayText } from '../components/ArrivalGroups.jsx';
@@ -15,7 +16,7 @@ import { useNow } from '../lib/hooks.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
 import { haversineDistance, formatDistance, walkingMinutes } from '../lib/geo.js';
 import { useTheme } from '../theme/useTheme.js';
-import { MAP_TILES, REFRESH } from '../config.js';
+import { REFRESH } from '../config.js';
 import Wait from '../components/Wait.jsx';
 import { cssVar } from '../theme/cssVar.js';
 
@@ -55,7 +56,7 @@ export default function StopPage() {
     setView(v);
     localStorage.setItem('stopView', v);
   };
-  const toRouteMap = (routeId) => navigate(`/mappa?linea=${encodeURIComponent(routeId)}&fermata=${encodeURIComponent(id)}`);
+  const toRouteMap = (routeId) => navigate(`/?linea=${encodeURIComponent(routeId)}&fermata=${encodeURIComponent(id)}`);
 
   const dist = geo.position && stop && Number.isFinite(stop.lat) ? haversineDistance(geo.position.lat, geo.position.lon, stop.lat, stop.lon) : null;
   const fav = isFav(id);
@@ -76,9 +77,9 @@ export default function StopPage() {
       />
       <main className="scroll content">
         {stop && Number.isFinite(stop.lat) && (
-          <Link to={`/mappa?fermata=${encodeURIComponent(id)}`} className="mini-map card" aria-label="Apri sulla mappa">
+          <Link to={`/?fermata=${encodeURIComponent(id)}`} className="mini-map card" aria-label="Apri sulla mappa">
             <MapContainer center={[stop.lat, stop.lon]} zoom={17} zoomControl={false} dragging={false} scrollWheelZoom={false} doubleClickZoom={false} touchZoom={false} keyboard={false} attributionControl={false} className="map">
-              <TileLayer key={theme} {...MAP_TILES[theme]} />
+              <BaseLayer />
               <CircleMarker center={[stop.lat, stop.lon]} radius={9} pathOptions={{ color: '#fff', weight: 3, fillColor: cssVar('--map-stop'), fillOpacity: 1 }} />
             </MapContainer>
             <span className="mini-map-label"><Icon name="map" size={16} /> Vedi sulla mappa</span>
