@@ -1,192 +1,264 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, Popup, CircleMarker, useMap, useMapEvents } from 'react-leaflet';
-import L from 'leaflet';
-import AppBar from '../components/AppBar.jsx';
-import { getVehicles, getAllStops, getRoutes } from '../lib/api.js';
-import { usePolling } from '../lib/usePolling.js';
+import { useSearchParams } from 'react-router-dom';
+import { MapContainer, TileLayer, CircleMarker, Polyline, Circle, useMap, useMapEvents } from 'react-leaflet';
+import BusLayer from '../components/BusLayer.jsx';
+import StopSheet from '../components/StopSheet.jsx';
+import VehicleSheet from '../components/VehicleSheet.jsx';
+import RouteBadge from '../components/RouteBadge.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
+import Icon from '../components/Icon.jsx';
+import { getRoute } from '../lib/api.js';
+import { useLiveVehicles } from '../lib/useLiveVehicles.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
+import { useRoutes, useStops } from '../lib/hooks.js';
+import { routeColor } from '../lib/color.js';
 import { BARI_CENTER } from '../lib/geo.js';
 import { formatAgo } from '../lib/time.js';
+import { useTheme } from '../theme/useTheme.js';
+import { cssVar } from '../theme/cssVar.js';
+import { MAP_TILES, STOPS_MIN_ZOOM } from '../config.js';
 
-const REFRESH_MS = 10000; // IPOTESI: il feed AMTAB si aggiorna ogni ~10-30 s
-const STOPS_MIN_ZOOM = 16;
-
-const iconCache = new Map();
-function busIcon(label, color) {
-  const key = `${label}|${color ?? ''}`;
-  if (!iconCache.has(key)) {
-    const bg = color ? `#${String(color).replace('#', '')}` : '#1565c0';
-    iconCache.set(
-      key,
-      L.divIcon({
-        className: 'bus-marker',
-        html: `<span style="background:${bg}">${label || '?'}</span>`,
-        iconSize: [34, 34],
-        iconAnchor: [17, 17],
-        popupAnchor: [0, -16],
-      }),
-    );
-  }
-  return iconCache.get(key);
-}
-
-function ZoomWatcher({ onZoom }) {
-  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()), moveend: () => onZoom(map.getZoom()) });
+function MapEvents({ onView, onClick }) {
+  const map = useMapEvents({
+    moveend: () => onView({ zoom: map.getZoom(), bounds: map.getBounds() }),
+    zoomend: () => onView({ zoom: map.getZoom(), bounds: map.getBounds() }),
+    click: onClick,
+  });
+  useEffect(() => {
+    onView({ zoom: map.getZoom(), bounds: map.getBounds() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return null;
 }
 
-function FlyTo({ target }) {
+function Fly({ to, zoom = 16 }) {
   const map = useMap();
   useEffect(() => {
-    if (target) map.flyTo([target.lat, target.lon], 16);
-  }, [target, map]);
+    if (to) map.flyTo([to[0], to[1]], Math.max(map.getZoom(), zoom), { duration: 0.8 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to]);
   return null;
 }
 
-function VisibleStops({ stops }) {
+function FitShapes({ shapes }) {
   const map = useMap();
-  const navigate = useNavigate();
-  const [bounds, setBounds] = useState(() => map.getBounds());
-  useMapEvents({ moveend: () => setBounds(map.getBounds()) });
-  const visible = useMemo(
-    () => stops.filter((s) => bounds.contains([s.lat, s.lon])).slice(0, 300),
-    [stops, bounds],
-  );
-  return visible.map((s) => (
-    <CircleMarker
-      key={s.id}
-      center={[s.lat, s.lon]}
-      radius={6}
-      pathOptions={{ color: '#fff', weight: 2, fillColor: '#e65100', fillOpacity: 1 }}
-      eventHandlers={{ click: () => navigate(`/fermata/${encodeURIComponent(s.id)}`, { state: { stop: s } }) }}
-    />
-  ));
+  useEffect(() => {
+    const pts = shapes.flat();
+    if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
+  }, [shapes, map]);
+  return null;
 }
 
 export default function MapPage() {
-  const { data, error, loading, lastUpdate, refresh } = usePolling(getVehicles, REFRESH_MS);
-  const [routes, setRoutes] = useState({});
-  const [stops, setStops] = useState([]);
-  const [selectedRoute, setSelectedRoute] = useState(null);
-  const [zoom, setZoom] = useState(13);
-  const [, forceTick] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const lineId = params.get('linea');
+  const stopParam = params.get('fermata');
+
+  const { vehicles, error, loading, lastUpdate, refresh } = useLiveVehicles();
+  const routes = useRoutes();
+  const { stops } = useStops();
   const geo = useGeolocation();
+  const { theme } = useTheme();
 
-  // Linee (colori e nomi) e fermate: caricate una volta, non bloccanti
-  useEffect(() => {
-    getRoutes()
-      .then((list) => setRoutes(Object.fromEntries(list.map((r) => [r.id, r]))))
-      .catch(() => {});
-    getAllStops().then(setStops).catch(() => {});
-  }, []);
+  const [view, setView] = useState({ zoom: 13, bounds: null });
+  const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [selectedStop, setSelectedStop] = useState(null);
+  const [follow, setFollow] = useState(false);
+  const [routeDetail, setRouteDetail] = useState(null);
+  const [flyTo, setFlyTo] = useState(null);
+  const [, tick] = useState(0);
 
-  // Aggiorna "x min fa"
   useEffect(() => {
-    const t = setInterval(() => forceTick((n) => n + 1), 15000);
+    const t = setInterval(() => tick((n) => n + 1), 15000);
     return () => clearInterval(t);
   }, []);
 
-  const vehicles = useMemo(() => (Array.isArray(data) ? data.filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lon)) : []), [data]);
-  const routeLabel = (id) => routes[id]?.shortName || id;
+  // Linea selezionata: percorso e fermate (se il backend li fornisce)
+  useEffect(() => {
+    setRouteDetail(null);
+    if (!lineId) return;
+    const c = new AbortController();
+    getRoute(lineId, { signal: c.signal }).then(setRouteDetail).catch(() => {});
+    return () => c.abort();
+  }, [lineId]);
 
-  const routeCounts = useMemo(() => {
+  // Fermata richiesta da URL
+  useEffect(() => {
+    if (!stopParam || !stops) return;
+    const s = stops.find((x) => x.id === stopParam);
+    if (s) {
+      setSelectedStop(s);
+      setFlyTo([s.lat, s.lon]);
+    }
+  }, [stopParam, stops]);
+
+  const setLine = (id) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('linea', id);
+    else next.delete('linea');
+    setParams(next, { replace: true });
+    setSelectedVehicle(null);
+    setFollow(false);
+  };
+
+  const shown = lineId ? vehicles.filter((v) => v.routeId === lineId) : vehicles;
+  const vehicle = selectedVehicle ? vehicles.find((v) => v.id === selectedVehicle) : null;
+
+  // Linee con bus attivi, per i filtri rapidi
+  const activeLines = useMemo(() => {
     const m = new Map();
     for (const v of vehicles) if (v.routeId) m.set(v.routeId, (m.get(v.routeId) ?? 0) + 1);
-    return [...m.entries()].sort((a, b) =>
-      String(routeLabel(a[0])).localeCompare(String(routeLabel(b[0])), 'it', { numeric: true }),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vehicles, routes]);
+    return [...m.entries()]
+      .map(([id, n]) => {
+        const r = routes.byId[id] || {};
+        const v = vehicles.find((x) => x.routeId === id);
+        return { id, n, shortName: r.shortName ?? v?.routeShortName ?? id, color: r.color ?? v?.routeColor, textColor: r.textColor ?? v?.routeTextColor };
+      })
+      .sort((a, b) => String(a.shortName).localeCompare(String(b.shortName), 'it', { numeric: true }));
+  }, [vehicles, routes.byId]);
 
-  const shown = selectedRoute ? vehicles.filter((v) => v.routeId === selectedRoute) : vehicles;
+  const line = lineId ? { ...(routes.byId[lineId] || {}), ...(routeDetail || {}), id: lineId } : null;
+  const lineColor = routeColor(line?.color) ?? cssVar('--primary');
+  const shapes = routeDetail?.shapes ?? (routeDetail?.shape ? [routeDetail.shape] : []);
+
+  const visibleStops = useMemo(() => {
+    if (lineId && routeDetail?.stops) return routeDetail.stops;
+    if (!stops || view.zoom < STOPS_MIN_ZOOM || !view.bounds) return [];
+    return stops.filter((s) => view.bounds.contains([s.lat, s.lon])).slice(0, 300);
+  }, [stops, view, lineId, routeDetail]);
+
+  const stopColor = lineId ? lineColor : cssVar('--map-stop');
+  const surface = cssVar('--surface') || '#fff';
 
   return (
-    <div className="page map-page">
-      <AppBar
-        title="AMTAB Bari Tracker"
-        actions={
-          <button className="icon-btn" aria-label="Aggiorna" onClick={refresh}>
-            ⟳
-          </button>
-        }
-      />
-
+    <div className="page with-tabs map-page">
       <div className="map-wrap">
-        <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map">
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            maxZoom={19}
-          />
-          <ZoomWatcher onZoom={setZoom} />
-          <FlyTo target={geo.position} />
-          {zoom >= STOPS_MIN_ZOOM && <VisibleStops stops={stops} />}
-          {shown.map((v) => (
-            <Marker key={v.id} position={[v.lat, v.lon]} icon={busIcon(routeLabel(v.routeId), routes[v.routeId]?.color)}>
-              <Popup>
-                <strong>Linea {routeLabel(v.routeId)}</strong>
-                <br />
-                Bus {v.label || v.id}
-                {v.speed != null && <> · {Number(v.speed).toFixed(0)} km/h</>}
-                {v.timestamp && (
-                  <>
-                    <br />
-                    <small>Posizione: {formatAgo(new Date(v.timestamp))}</small>
-                  </>
-                )}
-              </Popup>
-            </Marker>
+        <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map" preferCanvas>
+          <TileLayer key={theme} url={MAP_TILES[theme].url} attribution={MAP_TILES[theme].attribution} maxZoom={20} />
+          <MapEvents onView={setView} onClick={() => { setSelectedStop(null); setSelectedVehicle(null); setFollow(false); }} />
+          <Fly to={flyTo} />
+          {shapes.length > 0 && <FitShapes shapes={shapes} />}
+          {shapes.map((s, i) => (
+            <Polyline key={i} positions={s} pathOptions={{ color: lineColor, weight: 5, opacity: 0.75 }} />
+          ))}
+          {visibleStops.map((s) => (
+            <CircleMarker
+              key={s.id}
+              center={[s.lat, s.lon]}
+              radius={selectedStop?.id === s.id ? 9 : 6}
+              bubblingMouseEvents={false}
+              pathOptions={{ color: surface, weight: 2, fillColor: stopColor, fillOpacity: 1 }}
+              eventHandlers={{
+                click: () => {
+                  setSelectedVehicle(null);
+                  setFollow(false);
+                  setSelectedStop(stops?.find((x) => x.id === s.id) ?? s);
+                },
+              }}
+            />
           ))}
           {geo.position && (
-            <CircleMarker
-              center={[geo.position.lat, geo.position.lon]}
-              radius={8}
-              pathOptions={{ color: '#fff', weight: 3, fillColor: '#2979ff', fillOpacity: 1 }}
-            />
+            <>
+              {geo.position.accuracy < 300 && (
+                <Circle center={[geo.position.lat, geo.position.lon]} radius={geo.position.accuracy} pathOptions={{ color: cssVar('--map-me'), weight: 1, fillOpacity: 0.1 }} />
+              )}
+              <CircleMarker center={[geo.position.lat, geo.position.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: cssVar('--map-me'), fillOpacity: 1 }} />
+            </>
           )}
+          <BusLayer
+            vehicles={shown}
+            routesById={routes.byId}
+            selectedId={selectedVehicle}
+            follow={follow}
+            onSelect={(id) => {
+              setSelectedStop(null);
+              setSelectedVehicle(id);
+            }}
+          />
         </MapContainer>
 
-        <button className="fab locate" aria-label="La mia posizione" onClick={geo.locate} disabled={geo.pending}>
-          ◎
-        </button>
-        <Link to="/cerca" className="fab search" aria-label="Cerca fermata">
-          🔍
-        </Link>
-        {zoom < STOPS_MIN_ZOOM && stops.length > 0 && <div className="map-hint">Avvicina la mappa per vedere le fermate</div>}
-      </div>
+        {/* Filtri linee */}
+        <div className="map-top">
+          <div className="line-chips" role="toolbar" aria-label="Filtra per linea">
+            {line ? (
+              <div className="line-active">
+                <RouteBadge label={line.shortName ?? lineId} color={line.color} textColor={line.textColor} />
+                <span className="la-text">
+                  <strong>{line.longName || `Linea ${line.shortName ?? lineId}`}</strong>
+                  <small>{shown.length} bus in servizio</small>
+                </span>
+                <button className="icon-btn small" onClick={() => setLine(null)} aria-label="Mostra tutte le linee"><Icon name="close" size={18} /></button>
+              </div>
+            ) : activeLines.length > 0 ? (
+              activeLines.map((l) => (
+                <button key={l.id} className="chip" onClick={() => setLine(l.id)}>
+                  <RouteBadge label={l.shortName} color={l.color} textColor={l.textColor} size="xs" />
+                  <span>{l.n}</span>
+                </button>
+              ))
+            ) : (
+              <span className="chip muted">{error ? error.message || 'Bus non disponibili' : loading ? 'Carico i bus…' : 'Nessun bus in servizio ora'}</span>
+            )}
+          </div>
+        </div>
 
-      <div className="route-strip" role="listbox" aria-label="Filtra per linea">
-        {routeCounts.length === 0 ? (
-          <div className="empty-inline">{error ? 'Impossibile caricare i bus' : loading ? 'Caricamento posizioni bus…' : 'Nessun bus disponibile al momento'}</div>
-        ) : (
-          routeCounts.map(([id, n]) => (
-            <button
-              key={id}
-              role="option"
-              aria-selected={selectedRoute === id}
-              className={`route-chip ${selectedRoute === id ? 'selected' : ''}`}
-              onClick={() => setSelectedRoute(selectedRoute === id ? null : id)}
-            >
-              <strong>Linea {routeLabel(id)}</strong>
-              <small>{n} bus</small>
-            </button>
-          ))
+        <div className="map-fabs">
+          <ThemeToggle className="fab-sm" />
+          <button className="fab-sm" onClick={refresh} aria-label="Aggiorna posizioni">
+            {loading ? <span className="spinner sm" /> : <Icon name="refresh" size={20} />}
+          </button>
+          <button
+            className={`fab-sm ${geo.position ? 'on' : ''}`}
+            aria-label="Centra sulla mia posizione"
+            onClick={() => {
+              geo.locate();
+              if (geo.position) setFlyTo([geo.position.lat, geo.position.lon, Date.now()]);
+            }}
+          >
+            <Icon name="locate" size={20} />
+          </button>
+        </div>
+        <FlyOnFirstFix position={geo.position} onFix={(p) => setFlyTo([p.lat, p.lon])} />
+
+        {!selectedStop && !vehicle && (
+          <div className="map-status">
+            <span className={`dot ${error ? 'err' : 'ok'}`} />
+            {shown.length} bus · {formatAgo(lastUpdate).toLowerCase()}
+            {!lineId && view.zoom < STOPS_MIN_ZOOM && <span className="muted"> · avvicina per le fermate</span>}
+          </div>
+        )}
+
+        {selectedStop && (
+          <StopSheet
+            key={selectedStop.id}
+            stop={selectedStop}
+            onClose={() => setSelectedStop(null)}
+            onRoute={(id) => { setSelectedStop(null); setLine(id); }}
+          />
+        )}
+        {vehicle && (
+          <VehicleSheet
+            vehicle={vehicle}
+            route={routes.byId[vehicle.routeId]}
+            follow={follow}
+            onFollow={() => setFollow((f) => !f)}
+            onClose={() => { setSelectedVehicle(null); setFollow(false); }}
+            onShowRoute={lineId === vehicle.routeId ? null : () => { setLine(vehicle.routeId); setSelectedVehicle(vehicle.id); }}
+          />
         )}
       </div>
-
-      <footer className="status-bar">
-        <div>
-          <small>Ultimo aggiornamento</small>
-          <div>{formatAgo(lastUpdate)}</div>
-        </div>
-        <div className="status-right">
-          {geo.error && <small className="warn">{geo.error}</small>}
-          {error && <small className="warn">Errore di rete</small>}
-          {loading ? <span className="spinner" aria-label="Caricamento" /> : <span className={error ? 'dot err' : 'dot ok'} />}
-          <span className="count">{shown.length} bus</span>
-        </div>
-      </footer>
     </div>
   );
+}
+
+/** Centra la mappa sulla prima posizione ottenuta. */
+function FlyOnFirstFix({ position, onFix }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (position && !done) {
+      setDone(true);
+      onFix(position);
+    }
+  }, [position, done, onFix]);
+  return null;
 }

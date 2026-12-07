@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Avviso quando l'app è offline. Il service worker si aggiorna da solo (autoUpdate). */
-export default function UpdatePrompt() {
+export default function OfflineBanner() {
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const on = () => setOnline(true);
@@ -14,5 +13,5 @@ export default function UpdatePrompt() {
     };
   }, []);
   if (online) return null;
-  return <div className="offline-banner">Sei offline: i dati in tempo reale non sono disponibili</div>;
+  return <div className="offline-banner" role="status">Sei offline: orari e posizioni non sono aggiornati</div>;
 }

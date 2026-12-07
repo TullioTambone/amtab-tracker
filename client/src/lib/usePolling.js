@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
 /**
- * Esegue `fetcher` subito e poi ogni `intervalMs`, mettendosi in pausa
- * quando la scheda non è visibile.
+ * Esegue `fetcher` subito e poi ogni `intervalMs`, in pausa quando la scheda
+ * non è visibile. Se `fetcher` è null non fa nulla.
  */
 export function usePolling(fetcher, intervalMs, deps = []) {
   const [data, setData] = useState(null);
@@ -12,12 +12,14 @@ export function usePolling(fetcher, intervalMs, deps = []) {
   const ctrl = useRef(null);
 
   const refresh = useCallback(async () => {
+    if (!fetcher) return;
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
     setLoading(true);
     try {
       const d = await fetcher({ signal: c.signal });
+      if (c.signal.aborted) return;
       setData(d);
       setError(null);
       setLastUpdate(new Date());
@@ -30,19 +32,23 @@ export function usePolling(fetcher, intervalMs, deps = []) {
   }, deps);
 
   useEffect(() => {
+    if (!fetcher) return undefined;
     let timer;
+    let stopped = false;
     const tick = async () => {
       if (document.visibilityState === 'visible') await refresh();
-      timer = setTimeout(tick, intervalMs);
+      if (!stopped) timer = setTimeout(tick, intervalMs);
     };
     tick();
     const onVis = () => document.visibilityState === 'visible' && refresh();
     document.addEventListener('visibilitychange', onVis);
     return () => {
+      stopped = true;
       clearTimeout(timer);
       ctrl.current?.abort();
       document.removeEventListener('visibilitychange', onVis);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh, intervalMs]);
 
   return { data, error, loading, lastUpdate, refresh };

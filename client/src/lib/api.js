@@ -1,28 +1,36 @@
 // Client per le API del backend Node.js (stessa origine, prefisso /api).
-// IPOTESI sul contratto: vedi README del client.
+// Contratto: vedi client/README.md.
 
 const BASE = import.meta.env?.VITE_API_BASE ?? '/api';
 
+export class ApiError extends Error {
+  constructor(status, path) {
+    super(status === 503 ? 'Dati in caricamento, riprova tra poco' : `Errore ${status}`);
+    this.status = status;
+    this.path = path;
+  }
+}
+
 async function get(path, { signal } = {}) {
   const res = await fetch(`${BASE}${path}`, { signal, headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`Errore ${res.status} su ${path}`);
+  if (!res.ok) throw new ApiError(res.status, path);
   return res.json();
 }
 
-export const getVehicles = (opts) => get('/vehicles', opts);
-export const getRoutes = (opts) => get('/routes', opts);
-export const getStop = (id, opts) => get(`/stops/${encodeURIComponent(id)}`, opts);
-export const getArrivals = (id, opts) => get(`/stops/${encodeURIComponent(id)}/arrivals`, opts);
+const enc = encodeURIComponent;
 
-// Tutte le fermate vengono scaricate una volta e tenute in memoria:
-// la ricerca e l'ordinamento per distanza avvengono nel browser.
-let stopsPromise = null;
-export function getAllStops() {
-  if (!stopsPromise) {
-    stopsPromise = get('/stops').catch((e) => {
-      stopsPromise = null;
-      throw e;
-    });
-  }
-  return stopsPromise;
+export const getVehicles = (opts) => get('/vehicles', opts);
+export const getStop = (id, opts) => get(`/stops/${enc(id)}`, opts);
+export const getArrivals = (id, opts = {}) => get(`/stops/${enc(id)}/arrivals${opts.limit ? `?limit=${opts.limit}` : ''}`, opts);
+export const getRoute = (id, opts) => get(`/routes/${enc(id)}`, opts);
+
+// Dati che cambiano raramente: scaricati una volta e tenuti in memoria.
+function once(path) {
+  let p = null;
+  return () => {
+    if (!p) p = get(path).catch((e) => { p = null; throw e; });
+    return p;
+  };
 }
+export const getAllStops = once('/stops');
+export const getRoutes = once('/routes');
