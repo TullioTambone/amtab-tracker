@@ -35,7 +35,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Dati realtime: sempre dalla rete, cache solo come ripiego offline
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/vehicles') || url.pathname.includes('/arrivals'),
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/vehicles') || url.pathname.includes('/arrivals') || url.pathname.startsWith('/api/route'),
             handler: 'NetworkOnly',
           },
           {

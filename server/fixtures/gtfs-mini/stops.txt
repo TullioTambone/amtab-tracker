@@ -1,0 +1,7 @@
+stop_id,stop_name,stop_lat,stop_lon
+S1,Policlinico (test),41.1,16.86
+S2,Piazza Test,41.105,16.865
+S3,Incrocio A,41.11,16.87
+S3B,Incrocio B,41.1102,16.8703
+S4,Corso Test,41.115,16.88
+S5,Lungomare (test),41.12,16.89

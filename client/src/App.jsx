@@ -5,6 +5,7 @@ import SearchPage from './pages/SearchPage.jsx';
 import StopPage from './pages/StopPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
+import RoutePage from './pages/RoutePage.jsx';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/mappa" element={<MapPage />} />
         <Route path="/cerca" element={<SearchPage />} />
         <Route path="/fermata/:id" element={<StopPage />} />
+        <Route path="/percorso" element={<RoutePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {showTabs && <TabBar />}

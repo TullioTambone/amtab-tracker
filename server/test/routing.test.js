@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { loadGtfs } from '../src/gtfs/loader.js';
+import { Timetable } from '../src/routing/timetable.js';
+import { createPlanner, shapeSlice } from '../src/routing/planner.js';
+import { createRoutingRouter } from '../src/routing/router.js';
+import { createGeocoder, searchStops } from '../src/routing/geocode.js';
+import { serviceMidnightMs, toServiceTime, prevDate } from '../src/routing/time.js';
+
+const dir = fileURLToPath(new URL('../fixtures/gtfs-mini', import.meta.url));
+const input = (await loadGtfs(dir)).toRoutingInput();
+const planner = createPlanner(new Timetable(input));
+const local = (s) => new Date(s).toISOString().slice(11, 16); // orari UTC per confronto
+const FROM = { lat: 41.0995, lon: 16.8598, name: 'Casa' };
+const TO = { lat: 41.1203, lon: 16.8905, name: 'Mare' };
+
+test('fuso orario Europe/Rome', () => {
+  assert.equal(new Date(serviceMidnightMs('20261209')).toISOString(), '2026-12-08T23:00:00.000Z');
+  assert.equal(new Date(serviceMidnightMs('20260701')).toISOString(), '2026-06-30T22:00:00.000Z');
+  assert.deepEqual(toServiceTime(Date.parse('2026-12-09T05:55:00Z')), { date: '20261209', secs: 6 * 3600 + 55 * 60 });
+  assert.equal(prevDate('20270101'), '20261231');
+});
+
+test('percorso con cambio a piedi tra due linee', () => {
+  const r = planner.plan(FROM, TO, Date.parse('2026-12-09T05:55:00Z')); // 06:55 a Bari
+  const it = r.itineraries.find((x) => !x.walkOnly);
+  assert.ok(it, 'trovato un itinerario in bus');
+  assert.deepEqual(it.legs.map((l) => l.mode), ['walk', 'bus', 'walk', 'bus', 'walk']);
+  const [, a, , b] = it.legs;
+  assert.equal(a.routeShortName, 'A');
+  assert.equal(a.from.stopId, 'S1');
+  assert.equal(a.to.stopId, 'S3');
+  assert.equal(local(a.departureTime), '06:10'); // 07:10 locali: con la A delle 07:00 si arriva alla stessa ora, meglio uscire dopo
+  assert.equal(b.routeShortName, 'B');
+  assert.equal(local(b.departureTime), '06:20'); // la B delle 07:05 parte prima dell'arrivo della A
+  assert.equal(b.stops.length, 3);
+  assert.equal(it.transfers, 1);
+  assert.ok(it.departureTime < a.departureTime, 'si esce di casa prima del bus');
+});
+
+test('restituisce alternative successive', () => {
+  const r = planner.plan(FROM, TO, Date.parse('2026-12-09T05:55:00Z'));
+  const bus = r.itineraries.filter((x) => !x.walkOnly);
+  assert.ok(bus.length >= 2);
+  assert.ok(bus[0].arrivalTime < bus[1].arrivalTime);
+});
+
+test('corse dopo mezzanotte del giorno di servizio precedente', () => {
+  // 10/12 00:20 locali: la corsa ANIGHT del 9/12 parte alle 24:30
+  const r = planner.plan(FROM, { lat: 41.1101, lon: 16.8701 }, Date.parse('2026-12-09T23:20:00Z'));
+  const bus = r.itineraries.find((x) => !x.walkOnly)?.legs.find((l) => l.mode === 'bus');
+  assert.equal(bus?.tripId, 'ANIGHT');
+  assert.equal(bus.departureTime, '2026-12-09T23:30:00.000Z');
+});
+
+test('nessun servizio: solo a piedi se vicino', () => {
+  const r = planner.plan(FROM, TO, Date.parse('2026-12-20T08:00:00Z'));
+  assert.equal(r.hasService, false);
+  assert.ok(r.itineraries.every((x) => x.walkOnly));
+});
+
+test('ricerca fermate locale', () => {
+  const res = searchStops(input.stops, 'lungomare');
+  assert.equal(res[0].stopId, 'S5');
+  assert.equal(res[0].type, 'stop');
+});
+
+async function withRouter(deps, fn) {
+  const app = express();
+  app.use('/api', createRoutingRouter(deps));
+  const server = app.listen(0);
+  await new Promise((r) => server.once('listening', r));
+  try { await fn(`http://127.0.0.1:${server.address().port}/api`); } finally { server.close(); }
+}
+
+test('GET /api/route: validazione, 503 e risposta', async () => {
+  let ready = null;
+  const deps = {
+    getRoutingInput: () => ready,
+    tripUpdates: { data: [{ tripId: 'A1', delay: 120, vehicleId: '4301', timestamp: '2026-12-09T05:59:00Z' }] },
+    geocoder: { search: async () => [] },
+  };
+  await withRouter(deps, async (base) => {
+    let r = await fetch(`${base}/route?from=abc&to=1,2`);
+    assert.equal(r.status, 400);
+    r = await fetch(`${base}/route?from=45,9&to=41.12,16.89`);
+    assert.equal(r.status, 400, 'Milano fuori area');
+    r = await fetch(`${base}/route?from=41.0995,16.8598&to=41.1203,16.8905`);
+    assert.equal(r.status, 503);
+    ready = input;
+    r = await fetch(`${base}/route?from=41.0995,16.8598&to=41.1203,16.8905&time=2026-12-09T05:55:00Z&toName=Mare`);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.to.name, 'Mare');
+    const bus = j.itineraries[0].legs.find((l) => l.mode === 'bus');
+    assert.deepEqual(bus.realtime, { delaySec: 120, vehicleId: '4301', updatedAt: '2026-12-09T05:59:00Z' });
+  });
+});
+
+test('GET /api/geocode: luoghi + fermate, e fallback se il servizio cade', async () => {
+  const calls = [];
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url: String(url), ua: opts.headers['User-Agent'] });
+    return { ok: true, json: async () => ({ features: [
+      { geometry: { coordinates: [16.8719, 41.1255] }, properties: { name: 'Teatro Petruzzelli', street: 'Corso Cavour', city: 'Bari', osm_value: 'theatre' } },
+      { geometry: { coordinates: [9.19, 45.46] }, properties: { name: 'Fuori area' } },
+    ] }) };
+  };
+  const geocoder = createGeocoder({ fetchImpl });
+  await withRouter({ getRoutingInput: () => input, geocoder }, async (base) => {
+    let j = await (await fetch(`${base}/geocode?q=petruzzelli`)).json();
+    assert.equal(j.length, 1);
+    assert.equal(j[0].name, 'Teatro Petruzzelli');
+    assert.equal(j[0].detail, 'Corso Cavour, Bari');
+    assert.match(calls[0].url, /photon\.komoot\.io.*bbox=/);
+    assert.match(calls[0].ua, /amtab-tracker/);
+    await fetch(`${base}/geocode?q=Petruzzelli`); // dalla cache
+    assert.equal(calls.length, 1);
+  });
+  const broken = createGeocoder({ fetchImpl: async () => ({ ok: false, status: 503 }) });
+  await withRouter({ getRoutingInput: () => input, geocoder: broken }, async (base) => {
+    let r = await fetch(`${base}/geocode?q=lungomare`);
+    assert.equal(r.status, 200);
+    assert.equal((await r.json())[0].stopId, 'S5');
+    r = await fetch(`${base}/geocode?q=zzzz`);
+    assert.equal(r.status, 502);
+  });
+});
+
+test('shapeSlice taglia il tracciato tra salita e discesa', () => {
+  const shape = [[41.100, 16.860], [41.102, 16.862], [41.105, 16.865], [41.108, 16.868], [41.110, 16.870]];
+  const stops = [{ lat: 41.1021, lon: 16.8621 }, { lat: 41.1081, lon: 16.8679 }];
+  assert.deepEqual(shapeSlice(shape, stops), [[41.102, 16.862], [41.105, 16.865], [41.108, 16.868]]);
+  assert.equal(shapeSlice(shape, [{ lat: 41.2, lon: 16.9 }, stops[1]]), null, 'fermata lontana dallo shape');
+  assert.equal(shapeSlice(undefined, stops), null);
+});

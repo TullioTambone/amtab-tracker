@@ -1,0 +1,137 @@
+// Ricerca luoghi (geocoding) gratuita basata su OpenStreetMap.
+// - "photon" (komoot, default): pensato anche per la ricerca mentre si digita.
+// - "nominatim": la policy d'uso vieta l'autocompletamento, quindi va chiamato solo all'invio.
+// Entrambi i servizi pubblici chiedono uso moderato: cache, 1 richiesta/s e User-Agent identificativo.
+// In produzione con molto traffico conviene un'istanza propria o un provider a pagamento.
+
+export const BARI_BBOX = { minLon: 16.65, minLat: 40.98, maxLon: 17.05, maxLat: 41.22 };
+const BARI_CENTER = { lat: 41.1171, lon: 16.8719 };
+
+class TtlCache {
+  constructor(max = 500, ttlMs = 24 * 3600 * 1000) { this.max = max; this.ttl = ttlMs; this.m = new Map(); }
+  get(k) {
+    const e = this.m.get(k);
+    if (!e) return undefined;
+    if (Date.now() > e.exp) { this.m.delete(k); return undefined; }
+    this.m.delete(k); this.m.set(k, e); // LRU
+    return e.v;
+  }
+  set(k, v) {
+    this.m.set(k, { v, exp: Date.now() + this.ttl });
+    if (this.m.size > this.max) this.m.delete(this.m.keys().next().value);
+  }
+}
+
+/** Serializza le chiamate rispettando un intervallo minimo. */
+function throttle(minGapMs) {
+  let chain = Promise.resolve();
+  let last = 0;
+  return (fn) => {
+    const run = chain.then(async () => {
+      const wait = last + minGapMs - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      last = Date.now();
+      return fn();
+    });
+    chain = run.catch(() => {});
+    return run;
+  };
+}
+
+const inBbox = (p, b) => p.lat >= b.minLat && p.lat <= b.maxLat && p.lon >= b.minLon && p.lon <= b.maxLon;
+
+function photonLabel(pr) {
+  const street = pr.street ? `${pr.street}${pr.housenumber ? ` ${pr.housenumber}` : ''}` : null;
+  const name = pr.name || street || pr.district || pr.city || 'Luogo';
+  const parts = [street !== name ? street : null, pr.district, pr.city].filter(Boolean);
+  return { name, detail: [...new Set(parts)].join(', ') };
+}
+
+export function createGeocoder({
+  provider = 'photon',
+  userAgent = 'amtab-tracker/0.1 (PWA trasporti Bari)',
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 6000,
+  bbox = BARI_BBOX,
+} = {}) {
+  const cache = new TtlCache();
+  const queue = throttle(provider === 'nominatim' ? 1100 : 300);
+
+  async function getJson(url) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetchImpl(url, { headers: { 'User-Agent': userAgent, Accept: 'application/json', 'Accept-Language': 'it' }, signal: ctrl.signal });
+      if (!r.ok) throw new Error(`Geocoder HTTP ${r.status}`);
+      return await r.json();
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  async function photon(q, near) {
+    const u = new URL('https://photon.komoot.io/api/');
+    u.searchParams.set('q', q);
+    u.searchParams.set('limit', '8');
+    u.searchParams.set('bbox', `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}`);
+    u.searchParams.set('lat', String(near.lat));
+    u.searchParams.set('lon', String(near.lon));
+    const j = await getJson(u);
+    return (j.features ?? []).map((f) => {
+      const [lon, lat] = f.geometry.coordinates;
+      const { name, detail } = photonLabel(f.properties ?? {});
+      return { type: 'place', name, detail, lat, lon, kind: f.properties?.osm_value ?? null };
+    });
+  }
+
+  async function nominatim(q) {
+    const u = new URL('https://nominatim.openstreetmap.org/search');
+    u.searchParams.set('q', q);
+    u.searchParams.set('format', 'jsonv2');
+    u.searchParams.set('limit', '8');
+    u.searchParams.set('countrycodes', 'it');
+    u.searchParams.set('viewbox', `${bbox.minLon},${bbox.maxLat},${bbox.maxLon},${bbox.minLat}`);
+    u.searchParams.set('bounded', '1');
+    const j = await getJson(u);
+    return j.map((x) => ({
+      type: 'place',
+      name: x.name || x.display_name.split(',')[0],
+      detail: x.display_name.split(',').slice(1, 3).join(',').trim(),
+      lat: +x.lat,
+      lon: +x.lon,
+      kind: x.type ?? null,
+    }));
+  }
+
+  /** Cerca luoghi a Bari e dintorni. Lancia un errore se il servizio esterno non risponde. */
+  async function search(q, near = BARI_CENTER) {
+    const key = `${provider}:${q.toLowerCase()}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
+    const res = await queue(() => (provider === 'nominatim' ? nominatim(q) : photon(q, near)));
+    const out = res.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && inBbox(p, bbox));
+    cache.set(key, out);
+    return out;
+  }
+
+  return { search, provider };
+}
+
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Fermate AMTAB che corrispondono al testo (per nome o codice), per suggerimenti immediati. */
+export function searchStops(stops, q, limit = 5) {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const out = [];
+  for (const s of stops) {
+    const n = norm(s.name);
+    if (s.stopId === q.trim() || words.every((w) => n.includes(w))) {
+      out.push({ s, score: n.startsWith(words[0]) ? 0 : 1 });
+    }
+  }
+  return out
+    .sort((a, b) => a.score - b.score || a.s.name.localeCompare(b.s.name))
+    .slice(0, limit)
+    .map(({ s }) => ({ type: 'stop', stopId: s.stopId, name: s.name, detail: 'Fermata AMTAB', lat: s.lat, lon: s.lon }));
+}
