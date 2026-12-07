@@ -76,7 +76,7 @@ export default function SearchPage() {
                 <h2 className="section-title"><Icon name="bus" size={18} /> Tutte le linee</h2>
                 <div className="badge-grid">
                   {routes.list.map((r) => (
-                    <RouteBadge key={r.id} label={r.shortName} color={r.color} textColor={r.textColor} size="lg" onClick={() => navigate(`/mappa?linea=${encodeURIComponent(r.id)}`)} />
+                    <RouteBadge key={r.id} label={r.shortName} color={r.color} textColor={r.textColor} size="lg" onClick={() => navigate(`/?linea=${encodeURIComponent(r.id)}`)} />
                   ))}
                 </div>
               </section>
@@ -90,7 +90,7 @@ export default function SearchPage() {
             <ul className="list">
               {routeResults.map((r) => (
                 <li key={r.id}>
-                  <button className="list-item" onClick={() => navigate(`/mappa?linea=${encodeURIComponent(r.id)}`)}>
+                  <button className="list-item" onClick={() => navigate(`/?linea=${encodeURIComponent(r.id)}`)}>
                     <RouteBadge label={r.shortName} color={r.color} textColor={r.textColor} />
                     <span className="li-text">
                       <strong>Linea {String(r.shortName).replace(/\/$/, '')}</strong>

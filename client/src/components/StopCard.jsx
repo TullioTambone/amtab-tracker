@@ -9,7 +9,7 @@ import { formatDistance, walkingMinutes } from '../lib/geo.js';
 import { REFRESH } from '../config.js';
 
 /** Card di una fermata con (opzionalmente) i prossimi bus, aggiornati in automatico. */
-export default function StopCard({ stop, withArrivals = true, maxGroups = 3, fav, onToggleFav }) {
+export default function StopCard({ stop, withArrivals = true, maxGroups = 3, fav, onToggleFav, onShowOnMap }) {
   const fetcher = useCallback((o) => getArrivals(stop.id, { ...o, limit: 30 }), [stop.id]);
   const { data, error } = usePolling(withArrivals ? fetcher : null, REFRESH.arrivals, [fetcher, withArrivals]);
   const groups = data ? groupArrivals(data) : [];
@@ -32,6 +32,11 @@ export default function StopCard({ stop, withArrivals = true, maxGroups = 3, fav
             </small>
           </span>
         </Link>
+        {onShowOnMap && Number.isFinite(stop.lat) && (
+          <button className="icon-btn small" onClick={() => onShowOnMap(stop)} aria-label="Mostra sulla mappa">
+            <Icon name="map" size={18} />
+          </button>
+        )}
         {onToggleFav && (
           <button className={`icon-btn star ${fav ? 'on' : ''}`} onClick={() => onToggleFav(stop)} aria-label={fav ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'} aria-pressed={!!fav}>
             <Icon name="star" filled={fav} size={20} />

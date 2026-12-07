@@ -11,17 +11,18 @@ export class ApiError extends Error {
   }
 }
 
-async function get(path, { signal } = {}) {
-  const res = await fetch(`${BASE}${path}`, { signal, headers: { Accept: 'application/json' } });
+async function get(path, { signal, live = false } = {}) {
+  // I dati in tempo reale non devono mai arrivare da una cache del browser.
+  const res = await fetch(`${BASE}${path}`, { signal, cache: live ? 'no-store' : 'default', headers: { Accept: 'application/json' } });
   if (!res.ok) throw new ApiError(res.status, path);
   return res.json();
 }
 
 const enc = encodeURIComponent;
 
-export const getVehicles = (opts) => get('/vehicles', opts);
+export const getVehicles = (opts) => get('/vehicles', { ...opts, live: true });
 export const getStop = (id, opts) => get(`/stops/${enc(id)}`, opts);
-export const getArrivals = (id, opts = {}) => get(`/stops/${enc(id)}/arrivals${opts.limit ? `?limit=${opts.limit}` : ''}`, opts);
+export const getArrivals = (id, opts = {}) => get(`/stops/${enc(id)}/arrivals${opts.limit ? `?limit=${opts.limit}` : ''}`, { ...opts, live: true });
 export const getRoute = (id, opts) => get(`/routes/${enc(id)}`, opts);
 
 // Dati che cambiano raramente: scaricati una volta e tenuti in memoria.

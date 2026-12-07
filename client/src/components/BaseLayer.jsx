@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react';
+import { TileLayer, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { useTheme } from '../theme/useTheme.js';
+import { useMapStyle } from '../theme/useMapStyle.js';
+import { MAP_TILES, OFM_ATTRIBUTION } from '../config.js';
+import { cssVar } from '../theme/cssVar.js';
+
+/**
+ * Sfondo della mappa secondo lo stile scelto dall'utente (vedi MAP_STYLES in config.js).
+ * Da usare dentro <MapContainer> al posto di <TileLayer>. Nessuna prop obbligatoria;
+ * `forceStyle` permette di imporre uno stile a una singola mappa.
+ */
+export default function BaseLayer({ forceStyle }) {
+  const { theme } = useTheme();
+  const { style: chosen, buildings } = useMapStyle();
+  const style = forceStyle ?? chosen;
+  const [glFailed, setGlFailed] = useState(false);
+
+  if (style.kind === 'vector' && !glFailed && webglAvailable()) {
+    return <VectorLayer key={`${style.id}-${theme}`} def={style} theme={theme} buildings={buildings} onFail={() => setGlFailed(true)} />;
+  }
+  return <TileLayer key={theme} {...MAP_TILES[theme]} />;
+}
+
+let webgl;
+function webglAvailable() {
+  if (webgl === undefined) {
+    try {
+      const c = document.createElement('canvas');
+      webgl = !!(c.getContext('webgl2') || c.getContext('webgl'));
+    } catch {
+      webgl = false;
+    }
+  }
+  return webgl;
+}
+
+// Librerie MapLibre caricate una sola volta e solo se serve una mappa vettoriale.
+let libs;
+function loadLibs() {
+  if (!libs) {
+    // Il plugin importa maplibre-gl e registra L.maplibreGL sul modulo Leaflet.
+    // MapLibre 6 cerca il worker accanto al proprio file: col bundle va indicato esplicitamente.
+    libs = Promise.all([
+      import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+      import('maplibre-gl/dist/maplibre-gl.css'),
+    ])
+      .then(([ml, worker]) => {
+        (ml.setWorkerUrl ?? ml.default?.setWorkerUrl)?.(worker.default);
+        return import('@maplibre/maplibre-gl-leaflet');
+      })
+      .catch((e) => {
+        libs = null;
+        throw e;
+      });
+  }
+  return libs;
+}
+
+function VectorLayer({ def, theme, buildings, onFail }) {
+  const map = useMap();
+  const [gl, setGl] = useState(null);
+
+  useEffect(() => {
+    let layer;
+    let alive = true;
+    loadLibs()
+      .then(() => {
+        if (!alive) return;
+        if (!L.maplibreGL) throw new Error('Plugin MapLibre non disponibile');
+        layer = L.maplibreGL({
+          style: typeof def.style === 'function' ? def.style(theme) : def.style,
+          pixelRatio: def.pixelRatio ?? window.devicePixelRatio,
+          className: def.className,
+          attributionControl: { customAttribution: OFM_ATTRIBUTION },
+          interactive: false,
+          fadeDuration: 0,
+        });
+        layer.addTo(map);
+        const glMap = layer.getMaplibreMap();
+        glMap.on('error', (e) => {
+          // Uno stile che non si carica (rete, servizio giù) fa ripiegare sulle tile classiche
+          if (!glMap.isStyleLoaded() && /style|fetch|Failed/i.test(String(e?.error?.message ?? ''))) onFail();
+        });
+        setGl(glMap);
+      })
+      .catch(() => alive && onFail());
+    return () => {
+      alive = false;
+      if (layer) map.removeLayer(layer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, def, theme]);
+
+  // Palazzi: mostra/nasconde i layer degli edifici dello stile
+  useEffect(() => {
+    if (!gl) return undefined;
+    const apply = () => applyBuildings(gl, buildings, theme);
+    if (gl.isStyleLoaded()) apply();
+    gl.on('style.load', apply);
+    return () => gl.off('style.load', apply);
+  }, [gl, buildings, theme]);
+
+  return null;
+}
+
+/** Imposta la visibilità degli edifici; se lo stile non li disegna, aggiunge un layer semplice. */
+export function applyBuildings(gl, show, theme) {
+  const style = gl.getStyle();
+  if (!style) return;
+  const layers = style.layers.filter((l) => l['source-layer'] === 'building' && !l.id.startsWith('amtab-'));
+  for (const l of layers) gl.setLayoutProperty(l.id, 'visibility', show ? 'visible' : 'none');
+  const source = Object.entries(style.sources).find(([, s]) => s.type === 'vector')?.[0];
+  if (!layers.length && show && source && !gl.getLayer('amtab-buildings')) {
+    const firstSymbol = style.layers.find((l) => l.type === 'symbol')?.id;
+    gl.addLayer(
+      {
+        id: 'amtab-buildings',
+        type: 'fill',
+        source,
+        'source-layer': 'building',
+        minzoom: 14,
+        paint: { 'fill-color': theme === 'dark' ? '#2a2b30' : '#e4e1dc', 'fill-outline-color': cssVar('--border') || '#ccc' },
+      },
+      firstSymbol,
+    );
+  }
+  if (gl.getLayer('amtab-buildings')) gl.setLayoutProperty('amtab-buildings', 'visibility', show ? 'visible' : 'none');
+}

@@ -18,7 +18,8 @@ export function formatClock(iso) {
 export function formatAgo(date, now = Date.now()) {
   if (!date) return 'Mai';
   const s = Math.floor((now - date.getTime()) / 1000);
-  if (s < 60) return 'Adesso';
+  if (s < 5) return 'Adesso';
+  if (s < 60) return `${s} s fa`;
   if (s < 3600) return `${Math.floor(s / 60)} min fa`;
   return `${Math.floor(s / 3600)} ore fa`;
 }

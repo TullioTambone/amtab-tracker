@@ -1,22 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapContainer, TileLayer, CircleMarker, Polyline, Circle, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, CircleMarker, Polyline, Circle, useMap, useMapEvents } from 'react-leaflet';
+import BaseLayer from '../components/BaseLayer.jsx';
 import BusLayer from '../components/BusLayer.jsx';
 import StopSheet from '../components/StopSheet.jsx';
 import VehicleSheet from '../components/VehicleSheet.jsx';
 import RouteBadge from '../components/RouteBadge.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import Icon from '../components/Icon.jsx';
+import LiveStatus from '../components/LiveStatus.jsx';
+import MapStyleSheet from '../components/MapStyleSheet.jsx';
+import NearbyPanel from '../components/NearbyPanel.jsx';
 import { getRoute } from '../lib/api.js';
 import { useLiveVehicles } from '../lib/useLiveVehicles.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
 import { useRoutes, useStops } from '../lib/hooks.js';
 import { routeColor } from '../lib/color.js';
 import { BARI_CENTER } from '../lib/geo.js';
-import { formatAgo } from '../lib/time.js';
 import { useTheme } from '../theme/useTheme.js';
 import { cssVar } from '../theme/cssVar.js';
-import { MAP_TILES, STOPS_MIN_ZOOM } from '../config.js';
+import { STOPS_MIN_ZOOM } from '../config.js';
 
 function MapEvents({ onView, onClick }) {
   const map = useMapEvents({
@@ -66,6 +69,7 @@ export default function MapPage() {
   const [follow, setFollow] = useState(false);
   const [routeDetail, setRouteDetail] = useState(null);
   const [flyTo, setFlyTo] = useState(null);
+  const [stylesOpen, setStylesOpen] = useState(false);
   const [, tick] = useState(0);
 
   useEffect(() => {
@@ -134,7 +138,7 @@ export default function MapPage() {
     <div className="page with-tabs map-page">
       <div className="map-wrap">
         <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map" preferCanvas>
-          <TileLayer key={theme} {...MAP_TILES[theme]} />
+          <BaseLayer />
           <MapEvents onView={setView} onClick={() => { setSelectedStop(null); setSelectedVehicle(null); setFollow(false); }} />
           <Fly to={flyTo} />
           {shapes.length > 0 && <FitShapes shapes={shapes} />}
@@ -150,6 +154,7 @@ export default function MapPage() {
               pathOptions={{ color: surface, weight: 2, fillColor: stopColor, fillOpacity: 1 }}
               eventHandlers={{
                 click: () => {
+                  setStylesOpen(false);
                   setSelectedVehicle(null);
                   setFollow(false);
                   setSelectedStop(stops?.find((x) => x.id === s.id) ?? s);
@@ -171,6 +176,7 @@ export default function MapPage() {
             selectedId={selectedVehicle}
             follow={follow}
             onSelect={(id) => {
+              setStylesOpen(false);
               setSelectedStop(null);
               setSelectedVehicle(id);
             }}
@@ -200,10 +206,16 @@ export default function MapPage() {
               <span className="chip muted">{error ? error.message || 'Bus non disponibili' : loading ? 'Carico i bus…' : 'Nessun bus in servizio ora'}</span>
             )}
           </div>
+          <LiveStatus count={shown.length} lastUpdate={lastUpdate} error={error} loading={loading}>
+            {!lineId && view.zoom < STOPS_MIN_ZOOM && <span className="muted"> · avvicina per le fermate</span>}
+          </LiveStatus>
         </div>
 
         <div className="map-fabs">
           <ThemeToggle className="fab-sm" />
+          <button className={`fab-sm ${stylesOpen ? 'on' : ''}`} onClick={() => { setStylesOpen((o) => !o); setSelectedStop(null); setSelectedVehicle(null); }} aria-label="Stile mappa" aria-expanded={stylesOpen}>
+            <Icon name="layers" size={20} />
+          </button>
           <button className="fab-sm" onClick={refresh} aria-label="Aggiorna posizioni">
             {loading ? <span className="spinner sm" /> : <Icon name="refresh" size={20} />}
           </button>
@@ -220,12 +232,15 @@ export default function MapPage() {
         </div>
         <FlyOnFirstFix position={geo.position} onFix={(p) => setFlyTo([p.lat, p.lon])} />
 
-        {!selectedStop && !vehicle && (
-          <div className="map-status">
-            <span className={`dot ${error ? 'err' : 'ok'}`} />
-            {shown.length} bus · {formatAgo(lastUpdate).toLowerCase()}
-            {!lineId && view.zoom < STOPS_MIN_ZOOM && <span className="muted"> · avvicina per le fermate</span>}
-          </div>
+        {stylesOpen && <MapStyleSheet onClose={() => setStylesOpen(false)} />}
+
+        {!selectedStop && !vehicle && !stylesOpen && (
+          <NearbyPanel
+            onFocusStop={(st) => {
+              setSelectedStop(st);
+              setFlyTo([st.lat, st.lon, Date.now()]);
+            }}
+          />
         )}
 
         {selectedStop && (
