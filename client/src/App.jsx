@@ -4,6 +4,7 @@ import SearchPage from './pages/SearchPage.jsx';
 import StopPage from './pages/StopPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
+import InstallPrompt from './components/InstallPrompt.jsx';
 import RoutePage from './pages/route/RoutePage.jsx';
 
 export default function App() {
@@ -24,6 +25,8 @@ export default function App() {
       </Routes>
       {showTabs && <TabBar />}
       <OfflineBanner />
+      {/* Non durante la guida del percorso né nella pagina fermata */}
+      <InstallPrompt enabled={showTabs} />
     </>
   );
 }
