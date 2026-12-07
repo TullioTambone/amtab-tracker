@@ -91,12 +91,29 @@ export function retroStyle(style, P = RETRO_PALETTE) {
       if (l.paint['text-color'] !== undefined || l.layout['text-field'] !== undefined) {
         l.paint['text-color'] = P.text;
         l.paint['text-halo-color'] = P.halo;
-        l.paint['text-halo-width'] = 2;
+        l.paint['text-halo-width'] = 2.2;
         l.paint['text-halo-blur'] = 0;
+        // Testo un po' più grande e in grassetto per leggerlo sopra i colori pieni
+        const size = l.layout['text-size'];
+        if (typeof size === 'number') l.layout['text-size'] = Math.round(size * 1.15);
+        if (Array.isArray(l.layout['text-font'])) l.layout['text-font'] = l.layout['text-font'].map((f) => f.replace(/Regular|Italic/, 'Bold'));
       }
     }
     layers.push(l);
   }
   s.layers = layers;
   return s;
+}
+
+/**
+ * Divide uno stile in due: `base` (tutto tranne le scritte e le icone) e `labels`
+ * (solo scritte e icone, sfondo trasparente). Così la base si può disegnare a bassa
+ * risoluzione per l'effetto pixel e le scritte sopra, nitide.
+ */
+export function splitLabels(style) {
+  const isLabel = (l) => l.type === 'symbol';
+  return {
+    base: { ...style, layers: style.layers.filter((l) => !isLabel(l)) },
+    labels: { ...style, layers: style.layers.filter(isLabel) },
+  };
 }

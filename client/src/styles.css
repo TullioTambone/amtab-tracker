@@ -326,6 +326,7 @@ button.route-badge:active { transform: scale(.95); }
   image-rendering: crisp-edges;
 }
 :root[data-theme='dark'] .map-retro { filter: brightness(.7) saturate(1.1); }
+.map-labels { pointer-events: none; }
 
 /* Pannello "Le tue fermate" sulla mappa */
 .nearby-panel {

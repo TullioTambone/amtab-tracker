@@ -30,3 +30,11 @@ test('retroStyle: palette, strade spesse, meno dettagli, originale intatto', () 
   assert.equal(by.label_city.paint['text-halo-color'], P.halo);
   assert.equal(base.layers[0].paint['background-color'], '#f8f4f0');
 });
+
+test('splitLabels: scritte separate dalla base', async () => {
+  const { splitLabels } = await import('../map/retroStyle.js');
+  const r = splitLabels(retroStyle(base));
+  assert.ok(r.base.layers.every((l) => l.type !== 'symbol'));
+  assert.deepEqual(r.labels.layers.map((l) => l.id), ['label_city']);
+  assert.equal(r.base.sources, r.labels.sources);
+});

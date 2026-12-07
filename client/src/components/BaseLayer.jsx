@@ -5,7 +5,7 @@ import { useTheme } from '../theme/useTheme.js';
 import { useMapStyle } from '../theme/useMapStyle.js';
 import { MAP_TILES, OFM_ATTRIBUTION } from '../config.js';
 import { cssVar } from '../theme/cssVar.js';
-import { retroStyle } from '../map/retroStyle.js';
+import { retroStyle, splitLabels } from '../map/retroStyle.js';
 
 const TRANSFORMS = { retro: retroStyle };
 
@@ -13,10 +13,11 @@ const TRANSFORMS = { retro: retroStyle };
 async function resolveStyle(def, theme) {
   const url = typeof def.style === 'function' ? def.style(theme) : def.style;
   const t = TRANSFORMS[def.transform];
-  if (!t) return url;
+  if (!t && !def.crispLabels) return url;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Stile non disponibile (${res.status})`);
-  return t(await res.json());
+  const json = await res.json();
+  return t ? t(json) : json;
 }
 
 /**
@@ -78,13 +79,15 @@ function VectorLayer({ def, theme, buildings, onFail }) {
 
   useEffect(() => {
     let layer;
+    let labels;
     let alive = true;
     Promise.all([loadLibs(), resolveStyle(def, theme)])
       .then(([, resolved]) => {
         if (!alive) return;
         if (!L.maplibreGL) throw new Error('Plugin MapLibre non disponibile');
+        const parts = def.crispLabels ? splitLabels(resolved) : { base: resolved };
         layer = L.maplibreGL({
-          style: resolved,
+          style: parts.base,
           pixelRatio: def.pixelRatio ?? window.devicePixelRatio,
           className: def.className,
           attributionControl: { customAttribution: OFM_ATTRIBUTION },
@@ -92,6 +95,18 @@ function VectorLayer({ def, theme, buildings, onFail }) {
           fadeDuration: 0,
         });
         layer.addTo(map);
+        // Scritte a piena risoluzione sopra la base (aggiunte dopo, quindi disegnate sopra)
+        if (parts.labels) {
+          labels = L.maplibreGL({
+            style: parts.labels,
+            pixelRatio: window.devicePixelRatio,
+            className: 'map-labels',
+            attributionControl: false,
+            interactive: false,
+            fadeDuration: 0,
+          });
+          labels.addTo(map);
+        }
         const glMap = layer.getMaplibreMap();
         glMap.on('error', (e) => {
           // Uno stile che non si carica (rete, servizio giù) fa ripiegare sulle tile classiche
@@ -103,6 +118,7 @@ function VectorLayer({ def, theme, buildings, onFail }) {
     return () => {
       alive = false;
       if (layer) map.removeLayer(layer);
+      if (labels) map.removeLayer(labels);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, def, theme]);
