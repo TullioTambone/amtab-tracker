@@ -27,6 +27,18 @@ export function initInstallPrompt() {
     }
   } catch { /* sessionStorage non disponibile */ }
 
+  // Aperta come app installata: lo ricordiamo, così nel browser non la riproponiamo.
+  if (isStandalone()) set(INSTALL_KEYS.installed, '1');
+  // Chrome/Edge su Android e desktop: sa dire se la PWA è già installata (vedi related_applications nel manifest).
+  navigator.getInstalledRelatedApps?.()
+    .then((apps) => {
+      if (apps?.length) {
+        set(INSTALL_KEYS.installed, '1');
+        notify();
+      }
+    })
+    .catch(() => {});
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); // niente mini-infobar di Chrome: usiamo la nostra schermata
     deferred = e;

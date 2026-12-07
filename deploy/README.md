@@ -5,7 +5,7 @@ Due workflow GitHub Actions:
 - **CI** (`.github/workflows/ci.yml`): su ogni pull request installa, testa e compila server e client. Una PR con test rossi si vede subito.
 - **Deploy Hostinger** (`.github/workflows/deploy.yml`): a ogni merge su `main` (o a mano da *Actions → Deploy Hostinger → Run workflow*) rilancia la CI, crea il bundle da pubblicare e lo manda su Hostinger. Se i test falliscono non pubblica niente.
 
-Il bundle (`node deploy/bundle.mjs`, funziona anche su Windows) contiene il backend (`src/`, `package.json`, lockfile, fixtures), il frontend già compilato in `public/` e un `server.js` che fa da punto d'ingresso e serve `public/` senza bisogno di `CLIENT_DIST`.
+Il bundle (`node deploy/bundle.mjs`, funziona anche su Windows) contiene il backend (`src/`, `package.json`, lockfile, fixtures), il frontend già compilato in `client/` e un `server.js` che fa da punto d'ingresso e serve `client/` senza bisogno di `CLIENT_DIST`. La cartella non si chiama `public/` apposta: Hostinger la servirebbe da solo, scavalcando Node.
 
 ## Scegliere il metodo
 
