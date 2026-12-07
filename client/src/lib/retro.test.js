@@ -18,7 +18,7 @@ const base = {
 };
 
 test('retroStyle: palette, strade spesse, meno dettagli, originale intatto', () => {
-  const r = retroStyle(base);
+  const r = retroStyle(base, { patterns: false });
   const by = Object.fromEntries(r.layers.map((l) => [l.id, l]));
   assert.equal(by.background.paint['background-color'], P.grass);
   assert.equal(by.water.paint['fill-color'], P.water);
@@ -37,4 +37,24 @@ test('splitLabels: scritte separate dalla base', async () => {
   assert.ok(r.base.layers.every((l) => l.type !== 'symbol'));
   assert.deepEqual(r.labels.layers.map((l) => l.id), ['label_city']);
   assert.equal(r.base.sources, r.labels.sources);
+});
+
+test('retroStyle: texture pixel e scritte maiuscole', async () => {
+  const { patternImage, PATTERN_NAMES } = await import('../map/retroPatterns.js');
+  const r = retroStyle(base);
+  const by = Object.fromEntries(r.layers.map((l) => [l.id, l]));
+  assert.equal(by.background.paint['background-pattern'], 'px-grass');
+  assert.equal(by.water.paint['fill-pattern'], 'px-water');
+  assert.equal(by.building.paint['fill-pattern'], 'px-roof');
+  assert.ok(by['building-retro-edge']);
+  assert.equal(by.label_city.layout['text-transform'], 'uppercase');
+  // ogni texture usata dallo stile esiste ed è 16x16 RGBA opaca
+  const used = r.layers.flatMap((l) => [l.paint['fill-pattern'], l.paint['background-pattern']]).filter(Boolean);
+  for (const name of new Set([...used, ...PATTERN_NAMES])) {
+    const img = patternImage(name);
+    assert.ok(img, name);
+    assert.equal(img.data.length, 16 * 16 * 4);
+    for (let i = 0; i < img.data.length; i += 4) assert.notDeepEqual([...img.data.slice(i, i + 3)], [255, 0, 255], `${name}: colore mancante`);
+  }
+  assert.equal(patternImage('nope'), null);
 });

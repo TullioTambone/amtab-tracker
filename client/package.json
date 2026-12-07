@@ -10,6 +10,7 @@
     "mock": "node mock/server.mjs"
   },
   "dependencies": {
+    "@fontsource/press-start-2p": "^5.3.1",
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "leaflet": "^1.9.4",
     "maplibre-gl": "^6.21.0",

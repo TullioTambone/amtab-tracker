@@ -353,3 +353,30 @@ button.route-badge:active { transform: scale(.95); }
 @media (min-width: 900px) {
   .nearby-panel { left: 16px; right: auto; width: 400px; bottom: 16px; }
 }
+
+/* Stile mappa 8-bit: anche bus, pulsanti e scritte sulla mappa diventano "pixel".
+   data-map-style lo imposta BaseLayer sulla pagina. */
+:root[data-map-style='retro'] {
+  --font-pixel: 'Press Start 2P', ui-monospace, monospace;
+}
+:root[data-map-style='retro'] .bus span {
+  font: 400 9px/1 var(--font-pixel); border-radius: 0; border: 2px solid #1b1b1b;
+  padding: 0 4px; height: 24px; min-width: 26px;
+  box-shadow: 3px 3px 0 #1b1b1b;
+}
+:root[data-map-style='retro'] .bus.selected span { box-shadow: 3px 3px 0 #1b1b1b, 0 0 0 3px #ffe28a; animation: px-blink .8s steps(2) infinite; }
+:root[data-map-style='retro'] .bus-dir b { border-bottom-color: #1b1b1b !important; }
+:root[data-map-style='retro'] .fab-sm,
+:root[data-map-style='retro'] .map-status,
+:root[data-map-style='retro'] .chip,
+:root[data-map-style='retro'] .line-active {
+  border-radius: 0; border: 2px solid #1b1b1b; box-shadow: 3px 3px 0 #1b1b1b;
+}
+:root[data-map-style='retro'] .fab-sm:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1b1b1b; }
+:root[data-map-style='retro'] .map-status { font: 400 9px/1.4 var(--font-pixel); }
+:root[data-map-style='retro'] .leaflet-control-zoom a { border-radius: 0 !important; font-family: var(--font-pixel); }
+:root[data-map-style='retro'] .leaflet-control-zoom { border: 2px solid #1b1b1b !important; border-radius: 0 !important; box-shadow: 3px 3px 0 #1b1b1b; }
+@keyframes px-blink { 50% { filter: brightness(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-map-style='retro'] .bus.selected span { animation: none; }
+}

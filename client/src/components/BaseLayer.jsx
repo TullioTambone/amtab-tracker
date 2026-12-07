@@ -6,6 +6,7 @@ import { useMapStyle } from '../theme/useMapStyle.js';
 import { MAP_TILES, OFM_ATTRIBUTION } from '../config.js';
 import { cssVar } from '../theme/cssVar.js';
 import { retroStyle, splitLabels } from '../map/retroStyle.js';
+import { patternImage, PATTERN_NAMES } from '../map/retroPatterns.js';
 
 const TRANSFORMS = { retro: retroStyle };
 
@@ -30,6 +31,15 @@ export default function BaseLayer({ forceStyle }) {
   const { style: chosen, buildings } = useMapStyle();
   const style = forceStyle ?? chosen;
   const [glFailed, setGlFailed] = useState(false);
+
+  // Segna lo stile attivo sulla pagina: il CSS rende "pixel" anche bus e pulsanti quando è l'8-bit
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.mapStyle = style.id;
+    return () => {
+      if (root.dataset.mapStyle === style.id) delete root.dataset.mapStyle;
+    };
+  }, [style.id]);
 
   if (style.kind === 'vector' && !glFailed && webglAvailable()) {
     return <VectorLayer key={`${style.id}-${theme}`} def={style} theme={theme} buildings={buildings} onFail={() => setGlFailed(true)} />;
@@ -95,6 +105,19 @@ function VectorLayer({ def, theme, buildings, onFail }) {
           fadeDuration: 0,
         });
         layer.addTo(map);
+        // Texture pixel-art (px-*) dello stile 8-bit: ogni pixel della texture = 2 px a schermo.
+        // Vanno caricate subito: lo sfondo (background-pattern) non genera "styleimagemissing".
+        const baseGl = layer.getMaplibreMap();
+        const addPattern = (id) => {
+          const img = String(id).startsWith('px-') && !baseGl.hasImage(id) && patternImage(id);
+          if (img) baseGl.addImage(id, img, { pixelRatio: 0.5 });
+        };
+        if (def.transform === 'retro') {
+          const addAll = () => PATTERN_NAMES.forEach(addPattern);
+          if (baseGl.isStyleLoaded()) addAll();
+          else baseGl.once('style.load', addAll);
+          baseGl.on('styleimagemissing', (e) => addPattern(e.id));
+        }
         // Scritte a piena risoluzione sopra la base (aggiunte dopo, quindi disegnate sopra)
         if (parts.labels) {
           labels = L.maplibreGL({

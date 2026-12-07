@@ -37,8 +37,12 @@ function roadClass(id) {
   return 'small';
 }
 
-/** Restituisce una copia dello stile ridisegnata in stile 8-bit. */
-export function retroStyle(style, P = RETRO_PALETTE) {
+/**
+ * Restituisce una copia dello stile ridisegnata in stile 8-bit.
+ * Con `patterns` (default) usa le texture pixel-art di retroPatterns.js: la mappa deve
+ * fornirle con addImage (BaseLayer lo fa sull'evento "styleimagemissing").
+ */
+export function retroStyle(style, { palette: P = RETRO_PALETTE, patterns = true } = {}) {
   const s = JSON.parse(JSON.stringify(style));
   const layers = [];
   for (const l of s.layers) {
@@ -50,23 +54,27 @@ export function retroStyle(style, P = RETRO_PALETTE) {
     delete l.paint['line-dasharray'];
 
     if (l.type === 'background') {
-      l.paint = { 'background-color': P.grass };
+      l.paint = patterns ? { 'background-pattern': 'px-grass' } : { 'background-color': P.grass };
     } else if (l.type === 'fill') {
+      // [colore pieno, texture pixel-art (map/retroPatterns.js)]
       let c = null;
-      if (sl === 'water') c = P.water;
-      else if (sl === 'park' || /wood|grass/.test(id)) c = P.park;
-      else if (/sand/.test(id)) c = P.sand;
-      else if (/residential|suburb/.test(id)) c = P.city;
-      else if (/commercial|industrial|railway|school|hospital|cemetery/.test(id)) c = P.work;
+      if (sl === 'water') c = [P.water, 'px-water'];
+      else if (sl === 'park' || /wood|grass/.test(id)) c = [P.park, 'px-trees'];
+      else if (/sand/.test(id)) c = [P.sand, 'px-sand'];
+      else if (/residential|suburb/.test(id)) c = [P.city, 'px-city'];
+      else if (/commercial|industrial|railway|school|hospital|cemetery/.test(id)) c = [P.work, 'px-work'];
       else if (sl === 'building') {
         if (id === 'building-top') continue; // un solo livello di tetti
-        c = P.building;
-        l.paint = { 'fill-color': c, 'fill-outline-color': P.buildingEdge, 'fill-antialias': false };
+        l.paint = patterns
+          ? { 'fill-pattern': 'px-roof', 'fill-antialias': false }
+          : { 'fill-color': P.building, 'fill-outline-color': P.buildingEdge, 'fill-antialias': false };
         layers.push(l);
+        // Bordo scuro dei palazzi, come nei giochi a tile
+        layers.push({ id: `${id}-retro-edge`, type: 'line', source: l.source, 'source-layer': sl, minzoom: 15, filter: l.filter, layout: { visibility: l.layout.visibility ?? 'visible' }, paint: { 'line-color': P.buildingEdge, 'line-width': 1.5 } });
         continue;
-      } else if (sl === 'transportation' || sl === 'aeroway') c = P.roadSmall;
-      else if (/glacier|ice/.test(id)) c = '#e8f4ff';
-      if (c) l.paint = { 'fill-color': c, 'fill-antialias': false };
+      } else if (sl === 'transportation' || sl === 'aeroway') c = [P.roadSmall];
+      else if (/glacier|ice/.test(id)) c = ['#e8f4ff'];
+      if (c) l.paint = patterns && c[1] ? { 'fill-pattern': c[1], 'fill-antialias': false } : { 'fill-color': c[0], 'fill-antialias': false };
     } else if (l.type === 'line') {
       if (sl === 'waterway') {
         l.paint = { 'line-color': P.water, 'line-width': lin(10, 2, 15, 6, 20, 16) };
@@ -93,6 +101,9 @@ export function retroStyle(style, P = RETRO_PALETTE) {
         l.paint['text-halo-color'] = P.halo;
         l.paint['text-halo-width'] = 2.2;
         l.paint['text-halo-blur'] = 0;
+        // Maiuscolo e spaziato, come le scritte dei videogiochi
+        l.layout['text-transform'] = 'uppercase';
+        l.layout['text-letter-spacing'] = 0.08;
         // Testo un po' più grande e in grassetto per leggerlo sopra i colori pieni
         const size = l.layout['text-size'];
         if (typeof size === 'number') l.layout['text-size'] = Math.round(size * 1.15);
