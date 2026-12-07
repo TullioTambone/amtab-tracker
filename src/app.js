@@ -185,8 +185,23 @@ export function createApp({ vehicles, tripUpdates, gtfsStore = null, bearings = 
   // Opzionale: serve la build del frontend (React PWA) dallo stesso processo, utile su Hostinger.
   if (config.clientDist && existsSync(config.clientDist)) {
     const dist = path.resolve(config.clientDist);
-    app.use(express.static(dist, { index: false, maxAge: '1h' }));
-    app.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
+    app.use(
+      express.static(dist, {
+        index: false,
+        setHeaders(res, file) {
+          const name = path.basename(file);
+          // File con hash nel nome (assets/): non cambiano mai, cache lunga.
+          if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          // Pagina, service worker e manifest: sempre ricontrollati, così gli aggiornamenti arrivano subito.
+          else if (/^(index\.html|sw\.js|registerSW\.js|workbox-.*\.js|manifest\.webmanifest)$/.test(name)) res.setHeader('Cache-Control', 'no-cache');
+          else res.setHeader('Cache-Control', 'public, max-age=3600');
+        },
+      }),
+    );
+    app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(dist, 'index.html'));
+    });
   }
 
   // eslint-disable-next-line no-unused-vars

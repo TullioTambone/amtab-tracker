@@ -1,1 +1,0 @@
-var e=`/assets/maplibre-gl-worker-BIfDCW5g.mjs`;export{e as default};
