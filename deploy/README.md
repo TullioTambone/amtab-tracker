@@ -28,7 +28,7 @@ In GitHub: *Settings → Secrets and variables → Actions → scheda Variables*
    - **Node version**: 22.x
    - **Package manager**: npm
    - **Build command**: nessuno (il frontend è già compilato)
-   - **Entry file**: `server.js`
+   - **Entry file**: `server.js` (se non parte, prova `server.cjs`)
 4. Variabili d'ambiente (facoltative): vedi tabella sotto. `PORT` la imposta Hostinger.
 5. Collega il dominio e attiva l'SSL: la PWA (service worker, installazione, geolocalizzazione) funziona solo in HTTPS.
 

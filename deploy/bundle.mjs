@@ -27,13 +27,30 @@ for (const f of ['src', 'fixtures', 'package.json', 'package-lock.json', 'README
 // Frontend già compilato.
 cpSync(dist, path.join(out, 'public'), { recursive: true });
 
-// Punto d'ingresso per Hostinger ("Entry file": server.js): serve public/ senza dover impostare CLIENT_DIST.
+// Punti d'ingresso per Hostinger ("Entry file": server.js). Servono public/ senza dover impostare CLIENT_DIST.
+// Niente top-level await: Hostinger (LiteSpeed/Passenger) carica l'entry con require(), che non accetta
+// moduli ESM con await al primo livello. server.cjs è l'alternativa CommonJS se server.js non parte.
 writeFileSync(
   path.join(out, 'server.js'),
   `// Generato da deploy/bundle.mjs: non modificare qui.
 import { fileURLToPath } from 'node:url';
 process.env.CLIENT_DIST ||= fileURLToPath(new URL('./public', import.meta.url));
-await import('./src/index.js');
+import('./src/index.js').catch((err) => {
+  console.error('Avvio fallito:', err);
+  process.exit(1);
+});
+`,
+);
+writeFileSync(
+  path.join(out, 'server.cjs'),
+  `// Generato da deploy/bundle.mjs: entry CommonJS alternativo a server.js.
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+process.env.CLIENT_DIST ||= path.join(__dirname, 'public');
+import(pathToFileURL(path.join(__dirname, 'src', 'index.js')).href).catch((err) => {
+  console.error('Avvio fallito:', err);
+  process.exit(1);
+});
 `,
 );
 
