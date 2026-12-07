@@ -12,8 +12,8 @@ export class FeedCache {
    * @param {number} opts.staleAfterMs
    * @param {{info: Function, warn: Function}} [opts.logger]
    */
-  constructor({ name, load, normalize, intervalMs, staleAfterMs, logger = console }) {
-    Object.assign(this, { name, load, normalize, intervalMs, staleAfterMs, logger });
+  constructor({ name, load, normalize, intervalMs, staleAfterMs, logger = console, onUpdate = null }) {
+    Object.assign(this, { name, load, normalize, intervalMs, staleAfterMs, logger, onUpdate });
     this.data = null;
     this.feedTimestamp = null;
     this.fetchedAt = null;
@@ -34,6 +34,7 @@ export class FeedCache {
         this.data = data;
         this.feedTimestamp = feedTimestamp(raw);
         this.fetchedAt = Date.now();
+        this.onUpdate?.(data, raw);
         if (this.consecutiveFailures > 0) this.logger.info(`[${this.name}] feed di nuovo disponibile`);
         this.consecutiveFailures = 0;
         this.lastError = null;

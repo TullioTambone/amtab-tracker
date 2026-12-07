@@ -5,12 +5,15 @@ import { FeedCache, fileJsonLoader } from '../src/feedCache.js';
 import { normalizeTripUpdates, normalizeVehicles } from '../src/normalize.js';
 import { createApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
+import { GtfsStore } from '../src/gtfs/store.js';
+
+const NOW = 1774095772 * 1000;
 
 const fx = (f) => fileURLToPath(new URL(`../fixtures/${f}`, import.meta.url));
 const quiet = { info() {}, warn() {} };
 
 async function withServer(caches, fn) {
-  const app = createApp({ ...caches, config: loadConfig({ FEED_SOURCE: 'fixtures' }) });
+  const app = createApp({ ...caches, clock: () => NOW, config: loadConfig({ FEED_SOURCE: 'fixtures' }) });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -40,8 +43,11 @@ test('API servono i dati in cache con filtri', async () => {
     assert.ok(t.length > 0 && t.every((x) => x.stopTimeUpdates.some((s) => s.stopId === '01378004')));
 
     r = await fetch(`${base}/api/health`);
-    assert.equal(r.status, 200);
-    assert.equal((await r.json()).status, 'ok');
+    assert.equal(r.status, 503); // senza GTFS lo stato è "degraded"
+    assert.equal((await r.json()).status, 'degraded');
+
+    r = await fetch(`${base}/api/stops`);
+    assert.equal(r.status, 503);
 
     r = await fetch(`${base}/api/nope`);
     assert.equal(r.status, 404);
@@ -66,5 +72,40 @@ test('503 finché il primo download non riesce; mantiene i dati vecchi se un ref
     assert.equal(r.status, 200);
     assert.equal((await r.json()).length, 60);
     assert.equal(c.vehicles.status().consecutiveFailures, 1);
+  });
+});
+
+test('API GTFS: fermate, arrivi, linee, percorso, ricerca', async () => {
+  const c = makeCaches(fileJsonLoader(fx('vehicle-positions.json')), fileJsonLoader(fx('trip-updates.json')));
+  await Promise.all([c.vehicles.refresh(), c.tripUpdates.refresh()]);
+  const gtfsStore = new GtfsStore({ localPath: fx('gtfs'), logger: quiet });
+  assert.equal(await gtfsStore.loadLocal(), true);
+  await withServer({ ...c, gtfsStore }, async (base) => {
+    const j = async (p, status = 200) => {
+      const r = await fetch(`${base}${p}`);
+      assert.equal(r.status, status, p);
+      return r.json();
+    };
+    assert.equal((await j('/api/health')).status, 'ok');
+    const stops = await j('/api/stops');
+    assert.ok(stops.length > 100 && stops[0].routeIds);
+    const stop = await j('/api/stops/01378004');
+    assert.deepEqual(stop.routes.map((r) => r.id), ['33']);
+    await j('/api/stops/nope', 404);
+    const arr = await j('/api/stops/01378004/arrivals?limit=2');
+    assert.equal(arr.length, 2);
+    assert.equal(arr[0].vehicleId, '4319');
+    const routes = await j('/api/routes');
+    assert.ok(routes.findIndex((r) => r.id === '02') < routes.findIndex((r) => r.id === '33'));
+    const r02 = await j(`/api/routes/${encodeURIComponent('02/')}`);
+    assert.equal(r02.shortName, '02/');
+    assert.ok(r02.shapes.length >= 1 && r02.shapes[0][0].length === 2);
+    assert.ok(r02.stops.length > 10);
+    await j('/api/routes/XYZ', 404);
+    const s = await j('/api/search?q=dazeglio');
+    assert.equal(s.stops[0].id, '01378004');
+    assert.equal(s.stops[0].routes[0].shortName, '33');
+    const v = await j('/api/vehicles?routeId=33');
+    assert.ok(v.every((x) => x.routeShortName === '33' && 'headsign' in x));
   });
 });
