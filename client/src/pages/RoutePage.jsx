@@ -238,7 +238,7 @@ export default function RoutePage() {
 
       <div className="map-wrap route-map">
         <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map">
-          <TileLayer key={theme} url={MAP_TILES[theme].url} attribution={MAP_TILES[theme].attribution} maxZoom={20} />
+          <TileLayer key={theme} {...MAP_TILES[theme]} />
           <FitTo points={mapPoints} />
           <MapPicker active={!!picking} onPick={(p) => { setPlace(picking, p); setPicking(null); }} />
           {current?.legs.map((l, i) => (
