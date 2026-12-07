@@ -53,3 +53,6 @@ export function planRoute(from, to, { time, signal } = {}) {
   if (time) p.set('time', time);
   return get(`/route?${p}`, { signal });
 }
+
+/** Stato live delle tappe in bus di un itinerario (`legs` da liveLegsParam). */
+export const getRouteLive = (legs, opts) => get(`/route/live?legs=${encodeURIComponent(legs)}`, opts);

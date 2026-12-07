@@ -1,0 +1,159 @@
+/* Schermata "Percorso": mappa a tutto schermo, ricerca compatta in alto, soluzioni in un pannello
+   trascinabile in basso, guida passo passo. Classi con prefisso rp- per non scontrarsi con styles.css. */
+
+.rp { position: relative; overflow: hidden; }
+.rp-map { position: absolute; inset: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+.rp-pad { padding: 0 12px; }
+.rp-muted { color: var(--text-2); }
+
+/* Ricerca in alto */
+.rp-search {
+  position: absolute; z-index: 1100; left: 10px; right: 10px;
+  top: calc(10px + env(safe-area-inset-top));
+}
+.rp-summary {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 10px 14px; border-radius: var(--radius-m); border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-strong);
+}
+.rp-summary-dots { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.rp-summary-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--text); display: block; }
+.rp-summary-dots i + i { background: var(--primary); }
+.rp-summary-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rp-summary-text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-summary-text span { color: var(--text-2); font-size: .85rem; }
+.rp-summary-when { font-size: .82rem; font-weight: 700; color: var(--text-2); background: var(--surface-2); padding: 4px 8px; border-radius: 999px; }
+
+.rp-form {
+  display: grid; grid-template-columns: 1fr auto; gap: 6px 4px; padding: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-m); box-shadow: var(--shadow-strong);
+}
+.rp-fields { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rp-swap { align-self: center; color: var(--primary); }
+.rp-when { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rp-when select, .rp-when input {
+  font: inherit; font-size: .9rem; padding: 7px 10px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.rp-done { margin-left: auto; padding: 7px 14px; }
+
+.rp-field { position: relative; }
+.rp-field label {
+  display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+}
+.rp-field label:focus-within { border-color: var(--primary); }
+.rp-field-label { width: 18px; font-weight: 700; color: var(--text-2); font-size: .85rem; }
+.rp-field input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text);
+  font-size: 1rem; padding: 10px 0;
+}
+.rp-suggestions {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 1200;
+  list-style: none; margin: 0; padding: 4px 0; max-height: 50vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-strong);
+}
+.rp-suggestions button {
+  width: 100%; display: flex; gap: 10px; align-items: center; text-align: left;
+  padding: 10px 12px; border: 0; background: transparent; color: var(--text);
+}
+.rp-suggestions button:hover, .rp-suggestions button:focus { background: var(--surface-2); outline: 0; }
+.rp-suggestions button .icon { color: var(--text-2); flex: none; }
+.rp-suggestions span { display: flex; flex-direction: column; min-width: 0; }
+.rp-suggestions small { color: var(--text-2); font-size: .8rem; }
+.rp-suggestions .rp-pad { padding: 10px 12px; font-size: .9rem; }
+
+.rp-pick {
+  position: absolute; left: 50%; top: calc(84px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 1000;
+  display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-radius: 999px;
+  background: var(--text); color: var(--bg); font-size: .85rem; box-shadow: var(--shadow-strong); white-space: nowrap;
+}
+.rp-pick button { border: 0; background: transparent; color: inherit; text-decoration: underline; padding: 0; font: inherit; }
+
+/* Pannello soluzioni */
+.rp-sheet {
+  position: absolute; z-index: 1050; left: 0; right: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column;
+  background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .18);
+  transition: height .22s ease;
+}
+.rp-sheet.peek { height: 132px; }
+.rp-sheet.half { height: 48%; }
+.rp-sheet.full { height: calc(100% - var(--tabbar-h) - env(safe-area-inset-bottom) - 84px - env(safe-area-inset-top)); }
+.rp-sheet-grip { touch-action: none; cursor: grab; padding: 6px 16px 8px; }
+.rp-sheet-handle { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 8px; }
+.rp-sheet-head { font-size: .9rem; color: var(--text-2); display: flex; align-items: center; }
+.rp-sheet-head strong { color: var(--text); }
+.rp-sheet-head .spinner { vertical-align: middle; margin-right: 6px; }
+.rp-sheet-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+
+.rp-list { list-style: none; margin: 0; padding: 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.rp-card {
+  width: 100%; text-align: left; display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px; border-radius: var(--radius-m); border: 2px solid transparent;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+}
+.rp-card.selected { border-color: var(--primary); }
+.rp-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+.rp-chip { display: inline-flex; align-items: center; gap: 3px; }
+.rp-chev { color: var(--text-3); }
+.rp-walk { display: inline-flex; align-items: center; gap: 1px; font-size: .82rem; color: var(--text-2); }
+.rp-dur { font-size: 1.05rem; white-space: nowrap; }
+.rp-card-meta { display: flex; flex-wrap: wrap; gap: 4px; font-size: .82rem; color: var(--text-2); }
+.rp-card-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rp-tag { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+.rp-live { display: inline-flex; align-items: center; font-size: .8rem; font-weight: 600; color: var(--ok); }
+.rp-live.late { color: var(--danger); }
+
+.rp-details { padding: 10px 4px 4px; }
+.rp-details-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.rp-leave { font-weight: 700; }
+.rp-start { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; }
+.rp-steps { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.rp-step { position: relative; display: flex; gap: 12px; padding: 0 0 14px; }
+.rp-step::before { content: ''; position: absolute; left: 15px; top: 28px; bottom: 2px; border-left: 3px dotted var(--border); }
+.rp-step.rp-step-bus::before { border-left: 4px solid var(--line, var(--primary)); left: 14px; }
+.rp-step.rp-step-end::before { display: none; }
+.rp-step-icon { width: 32px; flex: none; display: flex; justify-content: center; color: var(--text-2); }
+.rp-step > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: .9rem; }
+.rp-step > div > span { color: var(--text-2); }
+.rp-step details summary { cursor: pointer; color: var(--text-2); font-size: .84rem; }
+.rp-mini-stops { margin: 4px 0; padding-left: 16px; color: var(--text-2); font-size: .82rem; }
+
+/* Guida passo passo */
+.rp-nav { position: relative; display: flex; flex-direction: column; height: 100dvh; }
+.rp-nav-card {
+  position: relative; z-index: 1100; padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: var(--surface); box-shadow: var(--shadow-strong); display: flex; flex-direction: column; gap: 4px;
+}
+.rp-nav-card h2 { margin: 0; font-size: 1.35rem; line-height: 1.2; }
+.rp-nav-card p { margin: 0; color: var(--text-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rp-nav-card p.rp-live { color: var(--ok); }
+.rp-nav-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.rp-nav-line { display: flex; align-items: center; gap: 10px; }
+.rp-nav-line span { font-size: 1.6rem; }
+.rp-nav-next { font-size: .9rem; }
+.rp-banner {
+  display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 10px 12px; border-radius: 12px;
+  background: var(--primary); color: var(--on-primary); font-weight: 700;
+}
+.rp-banner button { margin-left: auto; border: 0; background: transparent; color: inherit; display: flex; }
+.rp-nav-map { flex: 1; }
+.rp-follow { position: absolute; right: 12px; bottom: 12px; z-index: 600; }
+.rp-follow.on { color: var(--map-me); }
+.rp-nav-bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+.rp-nav-bar .icon-btn { color: var(--text); }
+.rp-nav-bar .icon-btn:disabled { opacity: .3; }
+.rp-dots { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.rp-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.rp-dots span.done { background: var(--text-3); }
+.rp-dots span.cur { background: var(--primary); width: 20px; border-radius: 4px; }
+.rp-exit { padding: 8px 14px; }
+
+/* Accesso dalla pagina fermata */
+.directions-btn { margin: 0 0 14px; }

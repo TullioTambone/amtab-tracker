@@ -7,10 +7,13 @@ import { Timetable } from '../src/routing/timetable.js';
 import { createPlanner, shapeSlice } from '../src/routing/planner.js';
 import { createRoutingRouter } from '../src/routing/router.js';
 import { createGeocoder, searchStops } from '../src/routing/geocode.js';
+import { legLive } from '../src/routing/live.js';
+import { indexRealtime } from '../src/realtime.js';
 import { serviceMidnightMs, toServiceTime, prevDate } from '../src/routing/time.js';
 
 const dir = fileURLToPath(new URL('../fixtures/gtfs-mini', import.meta.url));
-const input = (await loadGtfs(dir)).toRoutingInput();
+const gtfsData = await loadGtfs(dir);
+const input = gtfsData.toRoutingInput();
 const planner = createPlanner(new Timetable(input));
 const local = (s) => new Date(s).toISOString().slice(11, 16); // orari UTC per confronto
 const FROM = { lat: 41.0995, lon: 16.8598, name: 'Casa' };
@@ -67,6 +70,38 @@ test('ricerca fermate locale', () => {
   assert.equal(res[0].type, 'stop');
 });
 
+const NOW = Date.parse('2026-12-09T06:05:00Z'); // 07:05 a Bari
+const liveCtx = () => ({
+  gtfs: gtfsData,
+  nowMs: NOW,
+  rtIndex: indexRealtime(
+    [{ id: '4301', label: '4301', tripId: 'A1', lat: 41.0999, lon: 16.8599, currentStopSequence: 1, currentStatus: 2, timestamp: '2026-12-09T06:04:30Z' }],
+    [{ tripId: 'A1', delay: 120, stopTimeUpdates: [] }],
+  ),
+});
+
+test('legLive: bus in arrivo, a bordo, già passato', () => {
+  let l = legLive(liveCtx(), 'A1', 'S1', 'S3');
+  assert.equal(l.status, 'approaching');
+  assert.equal(l.stopsAway, 0);
+  assert.equal(l.boardTime, '2026-12-09T06:12:00.000Z'); // 07:10 + 2 min
+  l = legLive(liveCtx(), 'A1', 'S2', 'S3');
+  assert.equal(l.stopsAway, 1);
+  const ctx = liveCtx();
+  ctx.rtIndex.get('A1').vehicle.currentStopSequence = 2;
+  assert.equal(legLive(ctx, 'A1', 'S1', 'S3').status, 'riding');
+  assert.equal(legLive(ctx, 'A1', 'S1', 'S3').stopsToAlight, 1);
+  ctx.rtIndex.get('A1').vehicle.currentStopSequence = 3;
+  assert.equal(legLive(ctx, 'A1', 'S1', 'S2').status, 'passed');
+  assert.equal(legLive(liveCtx(), 'A3', 'S1', 'S3')?.status, 'scheduled');
+  assert.equal(legLive(liveCtx(), 'NOPE', 'S1', 'S3'), null);
+});
+
+test('alternative con linee diverse (variant)', () => {
+  const r = planner.plan(FROM, TO, Date.parse('2026-12-09T05:55:00Z'));
+  assert.ok(r.itineraries.every((it) => typeof it.variant === 'boolean'));
+});
+
 async function withRouter(deps, fn) {
   const app = express();
   app.use('/api', createRoutingRouter(deps));
@@ -79,7 +114,7 @@ test('GET /api/route: validazione, 503 e risposta', async () => {
   let ready = null;
   const deps = {
     getRoutingInput: () => ready,
-    tripUpdates: { data: [{ tripId: 'A1', delay: 120, vehicleId: '4301', timestamp: '2026-12-09T05:59:00Z' }] },
+    getLiveContext: () => liveCtx(),
     geocoder: { search: async () => [] },
   };
   await withRouter(deps, async (base) => {
@@ -95,7 +130,16 @@ test('GET /api/route: validazione, 503 e risposta', async () => {
     const j = await r.json();
     assert.equal(j.to.name, 'Mare');
     const bus = j.itineraries[0].legs.find((l) => l.mode === 'bus');
-    assert.deepEqual(bus.realtime, { delaySec: 120, vehicleId: '4301', updatedAt: '2026-12-09T05:59:00Z' });
+    assert.equal(bus.realtime.status, 'approaching');
+    assert.equal(bus.realtime.delaySeconds, 120);
+    assert.equal(bus.realtime.vehicle.id, '4301');
+
+    r = await fetch(`${base}/route/live?legs=A1:S1:S3,B3:S3B:S5`);
+    const live = await r.json();
+    assert.equal(live[0].status, 'approaching');
+    assert.equal(live[1].status, 'scheduled');
+    r = await fetch(`${base}/route/live?legs=bad`);
+    assert.equal(r.status, 400);
   });
 });
 
@@ -135,4 +179,16 @@ test('shapeSlice taglia il tracciato tra salita e discesa', () => {
   assert.deepEqual(shapeSlice(shape, stops), [[41.102, 16.862], [41.105, 16.865], [41.108, 16.868]]);
   assert.equal(shapeSlice(shape, [{ lat: 41.2, lon: 16.9 }, stops[1]]), null, 'fermata lontana dallo shape');
   assert.equal(shapeSlice(undefined, stops), null);
+});
+
+test('ritardi live: si prende il bus in ritardo invece di aspettare il successivo', () => {
+  // 07:13 a Bari: la A delle 07:10 (A1) è passata da S1 secondo l'orario, ma ha 5 minuti di ritardo.
+  const t = Date.parse('2026-12-09T06:13:00Z');
+  const S3 = { lat: 41.1101, lon: 16.8701 };
+  const noLive = planner.plan(FROM, S3, t).itineraries.find((x) => !x.walkOnly);
+  assert.equal(noLive.legs.find((l) => l.mode === 'bus').tripId, 'A2');
+  const live = planner.plan(FROM, S3, t, { delays: new Map([['A1', 300]]) }).itineraries.find((x) => !x.walkOnly);
+  const a = live.legs.find((l) => l.mode === 'bus');
+  assert.equal(a.tripId, 'A1');
+  assert.equal(a.departureTime, '2026-12-09T06:15:00.000Z'); // 07:10 + 5 min
 });

@@ -4,12 +4,13 @@ import SearchPage from './pages/SearchPage.jsx';
 import StopPage from './pages/StopPage.jsx';
 import TabBar from './components/TabBar.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
-import RoutePage from './pages/RoutePage.jsx';
+import RoutePage from './pages/route/RoutePage.jsx';
 
 export default function App() {
   const location = useLocation();
-  const { pathname } = location;
-  const showTabs = !pathname.startsWith('/fermata/');
+  const { pathname, search } = location;
+  // Niente barra in basso nella pagina fermata e durante la guida del percorso.
+  const showTabs = !pathname.startsWith('/fermata/') && !(pathname === '/percorso' && /[?&]vai=1/.test(search));
   return (
     <>
       <Routes>

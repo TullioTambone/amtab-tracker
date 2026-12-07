@@ -4,7 +4,7 @@ import { loadConfig } from './config.js';
 import { FeedCache, fileJsonLoader, httpJsonLoader } from './feedCache.js';
 import { feedTimestamp, normalizeTripUpdates, normalizeVehicles } from './normalize.js';
 import { GtfsStore } from './gtfs/store.js';
-import { BearingTracker } from './realtime.js';
+import { BearingTracker, indexRealtime } from './realtime.js';
 import { createApp } from './app.js';
 import { createRoutingRouter } from './routing/router.js';
 import { createGeocoder } from './routing/geocode.js';
@@ -62,7 +62,11 @@ gtfsStore.start();
 // Calcolo percorso: usa gli orari dello store GTFS (input memoizzato, cambia solo con un nuovo GTFS).
 const routing = createRoutingRouter({
   getRoutingInput: () => gtfsStore.get()?.toRoutingInput() ?? null,
-  tripUpdates,
+  getLiveContext: () => {
+    const gtfs = gtfsStore.get();
+    if (!gtfs) return null;
+    return { gtfs, rtIndex: indexRealtime(vehicles.data ?? [], tripUpdates.data ?? []), nowMs: clock() };
+  },
   geocoder: createGeocoder({ provider: config.geocoder, userAgent: config.geocoderUserAgent }),
   clock: () => clock(),
 });

@@ -1,0 +1,74 @@
+import { useEffect, useMemo } from 'react';
+import { CircleMarker, Polyline, Tooltip, useMap } from 'react-leaflet';
+import BusLayer from '../../components/BusLayer.jsx';
+import { cssVar } from '../../theme/cssVar.js';
+import { routeColor } from '../../lib/color.js';
+import { legPath } from '../../lib/route.js';
+
+// Leaflet non accetta var(--x): i colori del tema si leggono al momento del disegno.
+const themeColor = (name, fallback) => cssVar(name) || fallback;
+export const lineColor = (gtfsColor) => routeColor(gtfsColor) ?? themeColor('--primary', '#e30613');
+
+/** Adatta la vista ai punti dati, lasciando spazio per i pannelli sopra e sotto la mappa. */
+export function FitTo({ points, padTop = 30, padBottom = 30, maxZoom = 17 }) {
+  const map = useMap();
+  const key = points.map((p) => p.join(',')).join(';');
+  useEffect(() => {
+    if (!points.length) return;
+    if (points.length === 1) map.setView(points[0], 16);
+    else map.fitBounds(points, { paddingTopLeft: [30, padTop], paddingBottomRight: [30, padBottom], maxZoom });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, map, padTop, padBottom]);
+  return null;
+}
+
+/**
+ * Disegna un itinerario: tratti a piedi tratteggiati, bus col colore della linea,
+ * fermate di salita/discesa, partenza/arrivo e i bus live delle linee usate.
+ */
+export default function RouteLayers({ itinerary, from, to, activeLeg = null, vehicles = [], liveByTrip, selectedVehicleId }) {
+  const legs = itinerary?.legs ?? [];
+  const busLegs = legs.filter((l) => l.mode === 'bus');
+
+  // Bus da mostrare: quelli delle linee dell'itinerario (il tuo bus in evidenza).
+  const shown = useMemo(() => {
+    const routes = new Set(busLegs.map((l) => l.routeId));
+    return vehicles.filter((v) => routes.has(v.routeId));
+  }, [vehicles, busLegs]);
+
+  const mainVehicle = useMemo(() => {
+    if (selectedVehicleId) return selectedVehicleId;
+    for (const l of busLegs) {
+      const live = liveByTrip?.get(l.tripId);
+      if (live?.vehicle && live.status !== 'passed') return live.vehicle.id;
+      const v = vehicles.find((x) => x.tripId === l.tripId);
+      if (v) return v.id;
+    }
+    return null;
+  }, [busLegs, liveByTrip, vehicles, selectedVehicleId]);
+
+  const surface = themeColor('--surface', '#fff');
+  const dim = (i) => activeLeg != null && i !== activeLeg;
+
+  return (
+    <>
+      {legs.map((l, i) => (
+        <Polyline
+          key={`${i}-${activeLeg}`}
+          positions={legPath(l)}
+          pathOptions={l.mode === 'bus'
+            ? { color: lineColor(l.routeColor), weight: dim(i) ? 4 : 7, opacity: dim(i) ? 0.45 : 0.95 }
+            : { color: themeColor('--text-2', '#5f6368'), weight: 4, dashArray: '2 8', lineCap: 'round', opacity: dim(i) ? 0.45 : 0.95 }}
+        />
+      ))}
+      {busLegs.flatMap((l) => [l.from, l.to]).map((s, i) => (
+        <CircleMarker key={`s${i}`} center={[s.lat, s.lon]} radius={6} pathOptions={{ color: surface, weight: 2, fillColor: themeColor('--text', '#15171a'), fillOpacity: 1 }}>
+          <Tooltip>{s.name}</Tooltip>
+        </CircleMarker>
+      ))}
+      {from && <CircleMarker center={[from.lat, from.lon]} radius={8} pathOptions={{ color: surface, weight: 3, fillColor: themeColor('--text', '#15171a'), fillOpacity: 1 }} />}
+      {to && <CircleMarker center={[to.lat, to.lon]} radius={10} pathOptions={{ color: surface, weight: 3, fillColor: themeColor('--primary', '#e30613'), fillOpacity: 1 }} />}
+      {shown.length > 0 && <BusLayer vehicles={shown} selectedId={mainVehicle} />}
+    </>
+  );
+}
