@@ -73,6 +73,11 @@ export async function promptInstall() {
   return outcome;
 }
 
+/** Apre la schermata Installa su richiesta (pulsante sulla mappa), ignorando "Non ora". */
+export function openInstall() {
+  window.dispatchEvent(new Event('install-open'));
+}
+
 export function snoozeInstall() {
   set(INSTALL_KEYS.dismissedAt, Date.now());
   notify();

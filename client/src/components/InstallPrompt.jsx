@@ -10,6 +10,7 @@ export default function InstallPrompt({ enabled = true }) {
   const state = useInstallState();
   const [closed, setClosed] = useState(false);
   const [ready, setReady] = useState(false);
+  const [forced, setForced] = useState(false);
   const platform = useMemo(() => detectPlatform(navigator.userAgent, navigator.maxTouchPoints), []);
 
   // Piccolo ritardo: non coprire l'app nel momento in cui si apre.
@@ -18,8 +19,19 @@ export default function InstallPrompt({ enabled = true }) {
     return () => clearTimeout(t);
   }, []);
 
+  // Aperta dal pulsante sulla mappa
+  useEffect(() => {
+    const on = () => {
+      setForced(true);
+      setClosed(false);
+    };
+    window.addEventListener('install-open', on);
+    return () => window.removeEventListener('install-open', on);
+  }, []);
+
   const show =
-    enabled &&
+    (forced && !closed && !state.installed && !isStandalone()) ||
+    (enabled &&
     ready &&
     !closed &&
     shouldShowInstall({
@@ -28,7 +40,7 @@ export default function InstallPrompt({ enabled = true }) {
       now: Date.now(),
       platform,
       iosCanInstall: iosBrowserCanInstall(navigator.userAgent),
-    });
+    }));
 
   useEffect(() => {
     if (!show) return undefined;
@@ -40,16 +52,19 @@ export default function InstallPrompt({ enabled = true }) {
   if (!show) return null;
 
   function later() {
-    snoozeInstall();
+    if (!forced) snoozeInstall();
+    setForced(false);
     setClosed(true);
   }
   function never() {
     neverInstall();
+    setForced(false);
     setClosed(true);
   }
   async function install() {
     const outcome = await promptInstall();
-    if (outcome === 'dismissed') snoozeInstall();
+    if (outcome === 'dismissed' && !forced) snoozeInstall();
+    setForced(false);
     setClosed(true);
   }
 
