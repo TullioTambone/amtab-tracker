@@ -327,6 +327,8 @@ button.route-badge:active { transform: scale(.95); }
 }
 :root[data-theme='dark'] .map-retro { filter: brightness(.7) saturate(1.1); }
 .map-labels { pointer-events: none; }
+/* maplibregl-map è position:relative: due livelli GL nello stesso pane si impilerebbero uno sotto l'altro */
+.leaflet-gl-layer.maplibregl-map { position: absolute; top: 0; left: 0; }
 
 /* Pannello "Le tue fermate" sulla mappa */
 .nearby-panel {
