@@ -11,8 +11,9 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "dev:fixtures": "FEED_SOURCE=fixtures node --watch src/index.js",
-    "test": "node --test"
+    "dev:fixtures": "node --watch src/index.js --fixtures",
+    "test": "node --test",
+    "start:fixtures": "node src/index.js --fixtures"
   },
   "dependencies": {
     "express": "^4.21.2",

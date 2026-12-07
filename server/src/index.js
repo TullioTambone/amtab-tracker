@@ -10,7 +10,8 @@ import { createApp } from './app.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const fixtures = path.join(root, 'fixtures');
-const config = loadConfig();
+// --fixtures funziona anche su Windows/PowerShell, dove FEED_SOURCE=... inline non va.
+const config = loadConfig(process.argv.includes('--fixtures') ? { ...process.env, FEED_SOURCE: 'fixtures' } : process.env);
 const live = config.feedSource === 'live';
 
 // In modalità fixtures l'orologio parte dall'orario dei feed di esempio, così fermate e ritardi sono coerenti.
