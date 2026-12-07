@@ -2,14 +2,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.js';
 import { FeedCache, fileJsonLoader, httpJsonLoader } from './feedCache.js';
-import { normalizeTripUpdates, normalizeVehicles } from './normalize.js';
+import { feedTimestamp, normalizeTripUpdates, normalizeVehicles } from './normalize.js';
+import { GtfsStore } from './gtfs/store.js';
+import { BearingTracker } from './realtime.js';
 import { createApp } from './app.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const fixtures = path.join(here, '..', 'fixtures');
-const config = loadConfig();
-
+const root = path.join(here, '..');
+const fixtures = path.join(root, 'fixtures');
+// --fixtures funziona anche su Windows/PowerShell, dove FEED_SOURCE=... inline non va.
+const config = loadConfig(process.argv.includes('--fixtures') ? { ...process.env, FEED_SOURCE: 'fixtures' } : process.env);
 const live = config.feedSource === 'live';
+
+// In modalità fixtures l'orologio parte dall'orario dei feed di esempio, così fermate e ritardi sono coerenti.
+const startedAt = Date.now();
+let clock = Date.now;
+const bearings = new BearingTracker();
 const common = { intervalMs: config.pollIntervalMs, staleAfterMs: config.staleAfterMs };
 
 const vehicles = new FeedCache({
@@ -18,6 +26,13 @@ const vehicles = new FeedCache({
     ? httpJsonLoader(config.vehiclePositionsUrl, config.fetchTimeoutMs)
     : fileJsonLoader(path.join(fixtures, 'vehicle-positions.json')),
   normalize: normalizeVehicles,
+  onUpdate: (data, raw) => {
+    bearings.update(data);
+    if (!live && clock === Date.now) {
+      const base = (feedTimestamp(raw) ?? 0) * 1000;
+      clock = () => base + (Date.now() - startedAt);
+    }
+  },
   ...common,
 });
 
@@ -30,10 +45,19 @@ const tripUpdates = new FeedCache({
   ...common,
 });
 
+const gtfsStore = new GtfsStore({
+  localPath: config.gtfsPath
+    ? path.resolve(config.gtfsPath)
+    : live ? path.join(root, 'data', 'google_transit.zip') : path.join(fixtures, 'gtfs'),
+  url: config.gtfsUrl || null,
+  refreshMs: config.gtfsRefreshMs,
+});
+
 vehicles.start();
 tripUpdates.start();
+gtfsStore.start();
 
-const app = createApp({ vehicles, tripUpdates, config });
+const app = createApp({ vehicles, tripUpdates, gtfsStore, bearings, clock: () => clock(), config });
 const server = app.listen(config.port, () => {
   console.log(`AMTAB server su http://localhost:${config.port} (sorgente: ${config.feedSource}, polling ${config.pollIntervalMs} ms)`);
 });
@@ -41,6 +65,7 @@ const server = app.listen(config.port, () => {
 const shutdown = () => {
   vehicles.stop();
   tripUpdates.stop();
+  gtfsStore.stop();
   server.close(() => process.exit(0));
 };
 process.on('SIGINT', shutdown);

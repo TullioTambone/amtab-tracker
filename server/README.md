@@ -15,30 +15,42 @@ npm test
 
 ## API
 
+Tutte le risposte sono JSON camelCase, tempi ISO 8601 (UTC), ritardi in secondi, campi `null` se mancano.
+Gli id di linea possono contenere `/` (es. `02/`): usare `encodeURIComponent`.
+
 | Endpoint | Descrizione |
 | --- | --- |
-| `GET /api/vehicles?routeId=` | Posizioni dei mezzi: `[{id, label, routeId, tripId, startDate, lat, lon, bearing, speed, currentStopSequence, stopId, currentStatus, timestamp}]` |
-| `GET /api/trip-updates?routeId=&tripId=&stopId=` | Ritardi: `[{id, tripId, routeId, vehicleId, delay, timestamp, stopTimeUpdates: [{stopSequence, stopId, arrival: {delay, time}, departure: {delay, time}, scheduleRelationship}]}]` |
-| `GET /api/health` | Stato dei due feed (età, errori). 200 se ok, 503 se degradato |
+| `GET /api/vehicles?routeId=` | Bus live arricchiti col GTFS: `id, label, routeId, routeShortName, routeLongName, routeColor, routeTextColor, tripId, headsign, lat, lon, bearing, speed, delaySeconds, nextStopId, nextStopName, currentStopSequence, stopId, currentStatus, timestamp, ageSeconds` |
+| `GET /api/stops` | Tutte le fermate: `[{id, code, name, lat, lon, routeIds}]` |
+| `GET /api/stops?q=&lat=&lon=&limit=` | Ricerca fermate (con `lat/lon` a parità di punteggio vince la più vicina, e c'è `distanceM`) |
+| `GET /api/stops/:id` | Fermata con tutte le linee che ci passano: `routes: [{id, shortName, color, textColor}]` |
+| `GET /api/stops/:id/arrivals?limit=20&minutes=90&terminus=1` | Prossimi passaggi, vedi sotto |
+| `GET /api/routes` | Linee ordinate per numero: `[{id, shortName, longName, color, textColor}]` |
+| `GET /api/routes/:id` | Linea con `shapes` (array di polilinee `[[lat, lon], ...]`, una per percorso) e `stops` in ordine |
+| `GET /api/search?q=&lat=&lon=` | `{stops: [...con routes], routes: [...]}`: ignora accenti, parole parziali, codice fermata, numero linea ("2" trova 02 e 02/) |
+| `GET /api/trip-updates?routeId=&tripId=&stopId=` | Feed TripUpdates normalizzato |
+| `GET /api/health` | Stato dei feed realtime e del GTFS (versione, validità, `expired`) |
 
-- Tempi in ISO 8601 (UTC), ritardi in secondi.
-- Prima del primo download riuscito le API rispondono `503` con `Retry-After`.
-- Se un aggiornamento fallisce si continua a servire l'ultimo dato valido; gli header
-  `X-Feed-Timestamp`, `X-Fetched-At` e `X-Data-Stale` dicono quanto è fresco.
+### Prossimi passaggi
+`[{routeId, routeShortName, routeLongName, routeColor, routeTextColor, tripId, headsign, scheduledTime, estimatedTime, delaySeconds, realtime, vehicleId, stopsAway, minutes, terminus}]`, ordinati per `estimatedTime`.
 
-## Variabili d'ambiente
+- Si parte dall'orario programmato del GTFS (oggi e corse di ieri dopo mezzanotte).
+- Se la corsa ha un bus live: il ritardo viene propagato alle fermate successive, le fermate già superate
+  vengono escluse, un bus in ritardo non ancora arrivato non finisce "nel passato", e `stopsAway`
+  dice a quante fermate è.
+- Ritardo: dall'orario previsto del TripUpdate confrontato con il nostro orario; se manca, stimato dalla
+  posizione del bus rispetto alle fermate.
+- I passaggi in cui non si sale (capolinea di arrivo) sono esclusi, salvo `terminus=1`.
 
-| Variabile | Default |
-| --- | --- |
-| `PORT` | `3000` |
-| `FEED_SOURCE` | `live` (oppure `fixtures`) |
-| `POLL_INTERVAL_MS` | `15000` |
-| `FETCH_TIMEOUT_MS` | `8000` |
-| `STALE_AFTER_MS` | `60000` |
-| `VEHICLE_POSITIONS_URL` | `https://avl.amtab.it/WSExportGTFS_RT/api/gtfs/VechiclePosition` (sic) |
-| `TRIP_UPDATES_URL` | `https://avl.amtab.it/WSExportGTFS_RT/api/gtfs/TripUpdates` |
-| `CORS_ORIGIN` | vuoto (nessun header CORS; in dev si usa il proxy di Vite) |
-| `CLIENT_DIST` | vuoto; se impostato (es. `../client/dist`) serve anche la build del frontend |
+### Tracking live
+- Polling ogni 10 s. AMTAB non invia la direzione: `bearing` è calcolato dal movimento tra due letture
+  (oppure verso la prossima fermata).
+- `routeId` viene da `trips.txt` (il realtime a volte usa id diversi, es. "CPJ").
+- I bus con posizione più vecchia di 10 minuti non vengono mostrati (`VEHICLE_MAX_AGE_S`).
+
+### Calcolo percorso
+`GtfsData.toRoutingInput()` (in `src/gtfs/loader.js`) dà i dati statici al modulo di routing;
+`createApp({ extend })` permette di montare router aggiuntivi sotto `/api`.
 
 ## Ipotesi (da verificare)
 
@@ -48,4 +60,6 @@ npm test
 - AMTAB non invia `Bearing`: `bearing` è sempre `null` finché non compare.
 - Ogni TripUpdate di esempio ha un solo StopTimeUpdate (la fermata corrente), quindi per stimare
   gli arrivi alle fermate successive servirà il GTFS statico.
-- `/api/stops` e `/api/routes` non ci sono ancora: richiedono il GTFS statico, che va procurato.
+- In modalità fixtures l'orologio del server parte dall'orario dei feed di esempio (21/03/2026), e
+  `fixtures/gtfs` è un sottoinsieme del GTFS reale con le date spostate a quel giorno.
+- Il server deve poter raggiungere `avl.amtab.it` e `www.amtabservizio.it`: da verificare su Hostinger.
