@@ -1,0 +1,141 @@
+name: Deploy Hostinger
+
+# A ogni merge su main: test, build e pubblicazione.
+# Il metodo si sceglie con la variabile di repository DEPLOY_METHOD
+# (Settings → Secrets and variables → Actions → Variables):
+#   git  (default) → pubblica la build sul branch "deploy"; Hostinger (piani Web/Cloud, app Node.js
+#                    collegata a GitHub) la importa e fa il redeploy da solo.
+#   ssh            → VPS: copia via rsync/SSH e riavvia con pm2 (o col comando in SSH_POST_DEPLOY).
+#   none           → solo test e build, nessuna pubblicazione.
+# Dettagli e secrets in deploy/README.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  bundle:
+    name: Prepara la build
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Build del frontend
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+      - name: Bundle backend + frontend
+        run: node deploy/bundle.mjs deploy-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deploy-bundle
+          path: deploy-bundle
+          include-hidden-files: true
+          retention-days: 14
+
+  deploy-git:
+    name: Pubblica sul branch deploy
+    needs: bundle
+    if: vars.DEPLOY_METHOD == '' || vars.DEPLOY_METHOD == 'git'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    environment:
+      name: production
+    env:
+      DEPLOY_BRANCH: ${{ vars.DEPLOY_BRANCH || 'deploy' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepara il branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$DEPLOY_BRANCH" >/dev/null; then
+            git worktree add out "origin/$DEPLOY_BRANCH"
+            git -C out checkout -B "$DEPLOY_BRANCH"
+          else
+            git worktree add --orphan -b "$DEPLOY_BRANCH" out
+          fi
+          # Svuota tutto tranne .git: la build nuova sostituisce la vecchia.
+          find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+      - uses: actions/download-artifact@v4
+        with:
+          name: deploy-bundle
+          path: out
+      - name: Commit e push
+        working-directory: out
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nessuna modifica da pubblicare."
+            exit 0
+          fi
+          git commit -m "Deploy da main ${GITHUB_SHA::7}"
+          git push origin "HEAD:$DEPLOY_BRANCH"
+
+  deploy-ssh:
+    name: Pubblica via SSH (VPS)
+    needs: bundle
+    if: vars.DEPLOY_METHOD == 'ssh'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      POST_DEPLOY: ${{ secrets.SSH_POST_DEPLOY }}
+    steps:
+      - name: Controlla i secrets
+        run: |
+          for v in SSH_HOST SSH_USER DEPLOY_PATH; do
+            if [ -z "${!v}" ]; then echo "::error::Manca il secret $v (vedi deploy/README.md)"; exit 1; fi
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          name: deploy-bundle
+          path: deploy-bundle
+      - name: Chiave SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::SSH_KNOWN_HOSTS non impostato: uso ssh-keyscan (meno sicuro)."
+            ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" > ~/.ssh/known_hosts
+          fi
+      - name: Copia i file
+        run: |
+          rsync -az --delete \
+            --exclude node_modules --exclude data --exclude .env --exclude '*.log' \
+            -e "ssh -i ~/.ssh/id_deploy -p $SSH_PORT" \
+            deploy-bundle/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
+      - name: Installa dipendenze e riavvia
+        run: |
+          CMD="${POST_DEPLOY:-npm ci --omit=dev && (pm2 reload amtab-bari --update-env || pm2 start server.js --name amtab-bari) && pm2 save}"
+          ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_PATH' && $CMD"
