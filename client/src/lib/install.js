@@ -9,8 +9,8 @@ export const INSTALL_KEYS = {
 
 /** Dopo "Non ora" la proposta torna dopo questi giorni. */
 export const SNOOZE_DAYS = 14;
-/** Si mostra a partire da questa apertura dell'app. */
-export const MIN_VISITS = 2;
+/** Si mostra a partire da questa apertura dell'app (1 = già alla prima). */
+export const MIN_VISITS = 1;
 
 /**
  * Piattaforma ai fini dell'installazione.

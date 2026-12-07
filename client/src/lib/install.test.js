@@ -20,9 +20,9 @@ test('iOS: niente proposta nei browser interni delle app', () => {
   assert.equal(iosBrowserCanInstall(IPHONE + ' Instagram 300.0'), false);
 });
 
-test('non alla prima apertura, sì dalla seconda', () => {
-  assert.equal(shouldShowInstall({ ...base, visits: 1 }), false);
-  assert.equal(shouldShowInstall(base), true);
+test('si mostra già alla prima apertura', () => {
+  assert.equal(shouldShowInstall({ ...base, visits: 0 }), false);
+  assert.equal(shouldShowInstall({ ...base, visits: 1 }), true);
 });
 
 test('mai se già installata o rifiutata per sempre', () => {

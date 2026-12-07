@@ -6,9 +6,31 @@ import { VitePWA } from 'vite-plugin-pwa';
 // In produzione il frontend è servito dallo stesso dominio del backend.
 const API_TARGET = process.env.VITE_API_PROXY || 'http://localhost:3000';
 
+/**
+ * In produzione niente messaggi in console: il minificatore toglie le chiamate console.* dal
+ * nostro codice e dalle librerie. Il worker di MapLibre è copiato come file a parte (import ?url)
+ * e non passa dal minificatore: lo ripuliamo qui allo stesso modo.
+ */
+function stripConsoleFromAssets() {
+  return {
+    name: 'strip-console-from-assets',
+    apply: 'build',
+    async generateBundle(_, bundle) {
+      const { minify } = await import('rolldown/utils');
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'asset' || !/\.m?js$/.test(file.fileName)) continue;
+        const res = await minify(file.fileName, String(file.source), { compress: { dropConsole: true }, mangle: true });
+        if (res.errors?.length) this.error(`Minificazione di ${file.fileName} fallita: ${res.errors[0].message}`);
+        file.source = res.code;
+      }
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
+    stripConsoleFromAssets(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
@@ -20,6 +42,8 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        // Permette a navigator.getInstalledRelatedApps() di sapere se l'app è già installata.
+        related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }],
         orientation: 'portrait',
         background_color: '#f6f6f7',
         theme_color: '#e30613',
@@ -55,6 +79,17 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        minify: { compress: { dropConsole: true } },
+        // Il worker MapLibre (.mjs) esce come .js: alcuni server web (es. Hostinger/LiteSpeed)
+        // servono .mjs con un tipo MIME sbagliato e il browser rifiuta di avviare il worker.
+        assetFileNames: (info) =>
+          /\.mjs$/.test(info.names?.[0] ?? info.name ?? '') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
   server: { proxy: { '/api': { target: API_TARGET, changeOrigin: true } } },
   preview: { proxy: { '/api': { target: API_TARGET, changeOrigin: true } } },
 });
