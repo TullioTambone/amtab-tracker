@@ -30,3 +30,18 @@ export function sortByDistance(items, lat, lon) {
 
 /** Centro di Bari, usato come vista iniziale. */
 export const BARI_CENTER = [41.1171, 16.8719];
+
+/** Direzione iniziale (gradi da nord, 0-360) per andare dal punto 1 al punto 2. */
+export function bearing(lat1, lon1, lat2, lon2) {
+  const φ1 = toRad(lat1);
+  const φ2 = toRad(lat2);
+  const Δλ = toRad(lon2 - lon1);
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/** Minuti a piedi, a 4,8 km/h con fattore 1,3 per il percorso reale rispetto alla linea d'aria. */
+export function walkingMinutes(meters) {
+  return Math.max(1, Math.round((meters * 1.3) / 80));
+}

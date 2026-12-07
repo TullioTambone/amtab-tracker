@@ -1,0 +1,62 @@
+/*
+ * Temi dell'app. Per cambiare i colori modifica solo le variabili "--brand-*"
+ * e, se serve, i singoli token dei due temi qui sotto.
+ * Colori ispirati al Bari: rosso e bianco.
+ */
+:root {
+  --brand-red: #e30613;
+  --brand-red-dark: #b8000c;
+  --brand-white: #ffffff;
+  --brand-ink: #15171a;
+
+  --ok: #12a150;
+  --warn: #e08a00;
+  --danger: var(--brand-red);
+
+  --radius-s: 8px;
+  --radius-m: 14px;
+  --radius-l: 22px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --tabbar-h: 64px;
+}
+
+/* Tema chiaro (predefinito) */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f6f7;
+  --surface: #ffffff;
+  --surface-2: #f0f0f2;
+  --text: var(--brand-ink);
+  --text-2: #5f6368;
+  --text-3: #9aa0a6;
+  --border: #e6e6e9;
+  --primary: var(--brand-red);
+  --primary-strong: var(--brand-red-dark);
+  --on-primary: var(--brand-white);
+  --primary-soft: #fde8ea;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06);
+  --shadow-strong: 0 8px 30px rgba(0, 0, 0, 0.18);
+  --map-stop: var(--brand-red);
+  --map-me: #1a73e8;
+}
+
+/* Tema scuro */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1012;
+  --surface: #18191c;
+  --surface-2: #222327;
+  --text: #f2f2f3;
+  --text-2: #b4b7bd;
+  --text-3: #7c8088;
+  --border: #2c2d31;
+  --primary: #ff3b47;
+  --primary-strong: #ff5c66;
+  --on-primary: #ffffff;
+  --primary-soft: #3a1417;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-strong: 0 8px 30px rgba(0, 0, 0, 0.6);
+  --map-stop: #ff3b47;
+  --map-me: #5aa2ff;
+}

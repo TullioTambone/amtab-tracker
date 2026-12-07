@@ -21,8 +21,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#ffffff',
-        theme_color: '#1565c0',
+        background_color: '#f6f6f7',
+        theme_color: '#e30613',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
@@ -45,9 +45,9 @@ export default defineConfig({
             options: { cacheName: 'api-static', networkTimeoutSeconds: 5, expiration: { maxEntries: 200, maxAgeSeconds: 7 * 24 * 3600 } },
           },
           {
-            urlPattern: ({ url }) => url.hostname.endsWith('tile.openstreetmap.org'),
+            urlPattern: ({ url }) => /(tile\.openstreetmap\.org|basemaps\.cartocdn\.com)$/.test(url.hostname),
             handler: 'CacheFirst',
-            options: { cacheName: 'osm-tiles', expiration: { maxEntries: 500, maxAgeSeconds: 30 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
+            options: { cacheName: 'map-tiles', expiration: { maxEntries: 500, maxAgeSeconds: 30 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
           },
         ],
       },
