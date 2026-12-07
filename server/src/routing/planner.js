@@ -7,7 +7,8 @@ const DEFAULTS = {
   maxWalkM: 800, // raggio iniziale per cercare fermate all'inizio e alla fine
   maxRounds: 4, // al massimo 4 bus (3 cambi)
   alternatives: 3, // ripete la ricerca partendo dopo il primo bus trovato
-  maxResults: 5,
+  variants: 2, // ricerche extra escludendo le linee già proposte, per offrire strade diverse
+  maxResults: 8,
   directWalkMaxM: 2500, // oltre, la soluzione "solo a piedi" non viene proposta
 };
 
@@ -26,10 +27,19 @@ export function createPlanner(tt) {
    * @param {{lat:number,lon:number,name?:string}} from
    * @param {{lat:number,lon:number,name?:string}} to
    * @param {number} timeMs  istante di partenza desiderato
-   * @param {(tripId:string) => object|null} [realtimeFor]  dati live opzionali per una corsa
+   * @param {(tripId:string, boardStopId:string, alightStopId:string) => object|null} [realtimeFor]  dati live di una tappa
    */
   function plan(from, to, timeMs, opts = {}, realtimeFor = () => null) {
     const o = { ...DEFAULTS, ...opts };
+    // Ritardi live (tripId -> secondi), applicati solo alle partenze da "adesso" in poi.
+    let delays = null;
+    if (o.delays?.size) {
+      delays = new Map();
+      for (const [tripId, sec] of o.delays) {
+        const ti = tt.tripIdx.get(tripId);
+        if (ti !== undefined && Number.isFinite(sec) && Math.abs(sec) < 3600) delays.set(ti, Math.round(sec));
+      }
+    }
     const { date, secs } = toServiceTime(timeMs);
     const yesterday = prevDate(date);
     const days = [
@@ -47,13 +57,26 @@ export function createPlanner(tt) {
     const found = [];
     let t0 = secs;
     for (let i = 0; i < o.alternatives; i++) {
-      const res = raptor(tt, { access, egress, t0, days, maxRounds: o.maxRounds });
+      const res = raptor(tt, { access, egress, t0, days, maxRounds: o.maxRounds, delays });
       if (!res.length) break;
       found.push(...res);
       // prossima ricerca: subito dopo la partenza del primo bus della soluzione più veloce
       const firstRide = res[res.length - 1].legs.find((l) => l.type === 'ride');
       const p = tt.patterns[firstRide.pattern];
       t0 = p.dep[firstRide.row * p.stops.length + firstRide.boardPos] + firstRide.off + 60 - access.find((a) => a.stop === p.stops[firstRide.boardPos]).dur;
+    }
+
+    // Strade alternative: stessa ora di partenza, ma senza le linee delle soluzioni già trovate.
+    const banned = new Set();
+    for (let i = 0; i < o.variants && found.length; i++) {
+      for (const r of found) for (const l of r.legs) if (l.type === 'ride') banned.add(tt.patterns[l.pattern].routeId);
+      const res = raptor(tt, { access, egress, t0: secs, days, maxRounds: o.maxRounds, bannedRoutes: banned, delays });
+      if (!res.length) break;
+      // Tiene solo alternative ragionevoli: al massimo 20 minuti (o +50%) più lente della migliore.
+      const bestArr = Math.min(...found.map((r) => r.arrival));
+      const ok = res.filter((r) => r.arrival <= bestArr + Math.max(20 * 60, (bestArr - secs) * 0.5));
+      if (!ok.length) break;
+      found.push(...ok.map((r) => ({ ...r, variant: true })));
     }
 
     let itineraries = found.map((r) => buildItinerary(tt, r, from, to, toIso, realtimeFor));
@@ -72,7 +95,7 @@ export function createPlanner(tt) {
     if (walkOnly) itineraries.push(walkOnly);
 
     // Scarta soluzioni dominate (partono prima, arrivano dopo e con più cambi).
-    itineraries = itineraries.filter((a) => !itineraries.some((b) => b !== a && dominates(b, a)));
+    itineraries = itineraries.filter((a) => a.variant || !itineraries.some((b) => b !== a && !b.variant && dominates(b, a)));
     itineraries.sort((a, b) => a.arrivalTime.localeCompare(b.arrivalTime) || a.transfers - b.transfers);
 
     return {
@@ -159,6 +182,7 @@ function buildItinerary(tt, r, from, to, toIso, realtimeFor) {
     transfers: rides.length - 1,
     walkMeters: walkM,
     walkOnly: false,
+    variant: !!r.variant, // strada alternativa con linee diverse
     legs,
   };
 }
@@ -186,7 +210,7 @@ function busLeg(tt, l, toIso, realtimeFor) {
     const t = (i === l.boardPos ? p.dep : p.arr)[l.row * n + i] + l.off;
     stops.push({ ...stopPlace(s), time: toIso(t) });
   }
-  const rt = realtimeFor(trip.tripId);
+  const rt = realtimeFor(trip.tripId, tt.stops[p.stops[l.boardPos]].stopId, tt.stops[p.stops[l.alightPos]].stopId);
   const path = shapeSlice(tt.shapes?.get?.(trip.shapeId), stops);
   return {
     mode: 'bus',

@@ -5,6 +5,8 @@ import express from 'express';
 import { Timetable } from './timetable.js';
 import { createPlanner } from './planner.js';
 import { createGeocoder, searchStops, BARI_BBOX } from './geocode.js';
+import { legLive } from './live.js';
+import { tripProgress } from '../realtime.js';
 
 const parsePoint = (v) => {
   if (typeof v !== 'string') return null;
@@ -20,11 +22,11 @@ const inArea = (p) => p.lat >= SERVICE_AREA.minLat && p.lat <= SERVICE_AREA.maxL
 /**
  * @param {object} deps
  * @param {() => object|null} deps.getRoutingInput  restituisce l'input del routing (GtfsData.toRoutingInput()) o null se non pronto
- * @param {{data?: any[]}} [deps.tripUpdates]       cache GTFS-RT per arricchire i bus con il ritardo live
+ * @param {() => ({gtfs, rtIndex, nowMs})|null} [deps.getLiveContext]  GTFS + indice realtime per lo stato live dei bus
  * @param {ReturnType<typeof createGeocoder>} [deps.geocoder]
  * @param {() => number} [deps.clock]  "adesso" (in modalità fixtures segue l'orario dei feed di esempio)
  */
-export function createRoutingRouter({ getRoutingInput, tripUpdates, geocoder = createGeocoder(), clock = Date.now }) {
+export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder = createGeocoder(), clock = Date.now }) {
   const router = express.Router();
   let cached = { input: null, tt: null, planner: null };
 
@@ -40,11 +42,25 @@ export function createRoutingRouter({ getRoutingInput, tripUpdates, geocoder = c
     return cached;
   };
 
-  const realtimeFor = (tripId) => {
-    const tu = tripUpdates?.data?.find?.((x) => x.tripId === tripId);
-    if (!tu) return null;
-    const delay = tu.delay ?? tu.stopTimeUpdates?.[0]?.arrival?.delay ?? tu.stopTimeUpdates?.[0]?.departure?.delay ?? null;
-    return { delaySec: delay, vehicleId: tu.vehicleId ?? null, updatedAt: tu.timestamp ?? null };
+  const realtimeFor = (tripId, boardStopId, alightStopId) => {
+    const ctx = getLiveContext?.();
+    if (!ctx?.gtfs) return null;
+    const live = legLive(ctx, tripId, boardStopId, alightStopId);
+    return live && live.status !== 'scheduled' ? live : null;
+  };
+
+  // Ritardi live di tutte le corse in servizio (tripId -> secondi), per instradare con gli orari reali.
+  const liveDelays = () => {
+    const ctx = getLiveContext?.();
+    if (!ctx?.gtfs || !ctx.rtIndex) return null;
+    const m = new Map();
+    for (const [tripId, rt] of ctx.rtIndex) {
+      const trip = ctx.gtfs.trips.get(tripId);
+      if (!trip) continue;
+      const p = tripProgress(ctx.gtfs, trip, rt, ctx.nowMs);
+      if (p?.delay != null) m.set(tripId, p.delay);
+    }
+    return m;
   };
 
   router.get('/route', (req, res) => {
@@ -60,8 +76,21 @@ export function createRoutingRouter({ getRoutingInput, tripUpdates, geocoder = c
 
     if (req.query.fromName) from.name = String(req.query.fromName).slice(0, 120);
     if (req.query.toName) to.name = String(req.query.toName).slice(0, 120);
-    const result = c.planner.plan(from, to, timeMs, {}, realtimeFor);
+    // I ritardi live contano solo se si parte adesso (entro un'ora).
+    const nearNow = Math.abs(timeMs - clock()) < 3600_000;
+    const result = c.planner.plan(from, to, timeMs, { delays: nearNow ? liveDelays() : null }, realtimeFor);
     res.set('Cache-Control', 'no-store').json(result);
+  });
+
+  // GET /route/live?legs=tripId:boardStopId:alightStopId,...  stato live delle tappe in bus
+  router.get('/route/live', (req, res) => {
+    const ctx = getLiveContext?.();
+    if (!ctx?.gtfs) return res.status(503).set('Retry-After', '10').json({ error: 'Dati non ancora disponibili' });
+    const legs = String(req.query.legs ?? '').split(',').filter(Boolean).slice(0, 6).map((x) => x.split(':'));
+    if (!legs.length || legs.some((l) => l.length !== 3 || l.some((v) => !v))) {
+      return res.status(400).json({ error: 'Parametro legs nel formato tripId:fermataSalita:fermataDiscesa' });
+    }
+    res.set('Cache-Control', 'no-store').json(legs.map(([t, b, a]) => legLive(ctx, t, b, a) ?? { tripId: t, status: 'unknown' }));
   });
 
   router.get('/geocode', async (req, res, next) => {

@@ -14,11 +14,18 @@ export const CHANGE_SLACK_S = 60; // margine minimo per cambiare bus alla stessa
  * @param {{off:number, active:Uint8Array}[]} q.days  giorni di servizio da considerare con offset in secondi
  * @param {number} [q.maxRounds=4]   massimo numero di bus
  * @param {number} [q.maxDurationS=10800]
+ * @param {Map<number,number>} [q.delays]  ritardo live in secondi per indice di corsa (tt.trips)
+ * @param {Set<string>} [q.bannedRoutes]  linee da non usare (per proporre alternative diverse)
  */
 export function raptor(tt, q) {
   const { access, egress, t0, days } = q;
   const maxRounds = q.maxRounds ?? 4;
   const horizon = t0 + (q.maxDurationS ?? 3 * 3600);
+  // Ritardi live (secondi) per indice di corsa: spostano tutti gli orari della corsa.
+  const delays = q.delays?.size ? q.delays : null;
+  let maxDelay = 0;
+  let minDelay = 0;
+  if (delays) for (const v of delays.values()) { if (v > maxDelay) maxDelay = v; if (v < minDelay) minDelay = v; }
   const nS = tt.stops.length;
 
   const best = new Int32Array(nS).fill(INF);
@@ -52,6 +59,7 @@ export function raptor(tt, q) {
     const queue = new Map();
     for (const s of marked) {
       for (const [pi, pos] of tt.stopPatterns[s]) {
+        if (q.bannedRoutes?.has(tt.patterns[pi].routeId)) continue;
         const p = queue.get(pi);
         if (p === undefined || pos < p) queue.set(pi, pos);
       }
@@ -82,26 +90,31 @@ export function raptor(tt, q) {
         if (prev[s] === INF) continue;
         const slack = prevPar[s]?.type === 'ride' ? CHANGE_SLACK_S : 0;
         const ready = prev[s] + slack;
-        const curDep = trip >= 0 ? p.dep[trip * n + i] + tripOff : INF;
+        let curDep = trip >= 0 ? p.dep[trip * n + i] + tripOff : INF;
         if (ready > curDep) continue;
         for (const d of days) {
-          const target = ready - d.off;
-          // ricerca binaria sulla partenza da questa fermata (corse ordinate, assumendo FIFO)
+          // Con i ritardi live una corsa programmata prima può passare dopo: si cerca da
+          // `ready - maxDelay` e ci si ferma quando nessuna corsa può più fare meglio.
+          const target = ready - d.off - maxDelay;
           let lo = 0, hi = m;
           while (lo < hi) {
             const mid = (lo + hi) >> 1;
             if (p.dep[mid * n + i] < target) lo = mid + 1; else hi = mid;
           }
           for (let j = lo; j < m; j++) {
-            const dj = p.dep[j * n + i] + d.off;
-            if (dj > horizon || dj >= curDep) break;
-            if (dj < ready || !d.active[p.trips[j]]) continue;
-            if (trip < 0 || dj < p.dep[trip * n + i] + tripOff) {
+            const sched = p.dep[j * n + i] + d.off;
+            if (sched + minDelay > horizon || sched + minDelay >= curDep) break;
+            if (!d.active[p.trips[j]]) continue;
+            const off = d.off + (delays?.get(p.trips[j]) ?? 0);
+            const dj = p.dep[j * n + i] + off;
+            if (dj < ready || dj > horizon) continue;
+            if (dj < curDep) {
               trip = j;
-              tripOff = d.off;
+              tripOff = off;
               boardPos = i;
+              curDep = dj;
             }
-            break;
+            if (!delays) break; // senza ritardi la prima corsa valida è la migliore
           }
         }
       }
