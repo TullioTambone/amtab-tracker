@@ -49,7 +49,7 @@ function photonLabel(pr) {
 
 export function createGeocoder({
   provider = 'photon',
-  userAgent = 'amtab-tracker/0.1 (PWA trasporti Bari)',
+  userAgent = 'aquannpass/0.1 (PWA trasporti Bari)',
   fetchImpl = globalThis.fetch,
   timeoutMs = 6000,
   bbox = BARI_BBOX,
