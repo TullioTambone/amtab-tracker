@@ -6,6 +6,11 @@
 // Entrambi i servizi pubblici chiedono uso moderato: cache, 1 richiesta/s e User-Agent identificativo.
 // In produzione con molto traffico conviene un'istanza propria o un provider a pagamento.
 
+import { readFileSync } from 'node:fs';
+import { normalizeText, tokens } from '../gtfs/text.js';
+import { tokenScore } from '../search.js';
+import { distanceM } from '../geo.js';
+
 export const BARI_BBOX = { minLon: 16.65, minLat: 40.98, maxLon: 17.05, maxLat: 41.22 };
 const BARI_CENTER = { lat: 41.1171, lon: 16.8719 };
 
@@ -56,8 +61,13 @@ export function createGeocoder({
   timeoutMs = 6000,
   photonTimeoutMs = 2500,
   bbox = BARI_BBOX,
+  photonPauseMs = 5 * 60 * 1000,
+  now = Date.now,
 } = {}) {
   const cache = new TtlCache();
+  // Dopo un errore Photon viene saltato per un po': altrimenti ogni ricerca (in coda, una alla volta)
+  // aspetta l'intero timeout prima di ripiegare su Nominatim.
+  let photonDownUntil = 0;
   const photonQueue = throttle(300);
   const nominatimQueue = throttle(1100);
 
@@ -119,11 +129,12 @@ export function createGeocoder({
     if (hit) return hit;
     const clean = (res) => res.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && inBbox(p, bbox));
     let out = [];
-    if (provider !== 'nominatim') {
+    if (provider !== 'nominatim' && now() >= photonDownUntil) {
       try {
         out = clean(await photonQueue(() => photon(q, near)));
       } catch (err) {
-        console.warn('[geocode] photon:', err.message, '→ nominatim');
+        photonDownUntil = now() + photonPauseMs;
+        console.warn('[geocode] photon:', err.message, '→ nominatim per', photonPauseMs / 1000, 's');
       }
     }
     // Photon lento, giù o senza risultati: riserva Nominatim (se fallisce anche lui, l'errore sale).
@@ -152,4 +163,38 @@ export function searchStops(stops, q, limit = 5) {
     .sort((a, b) => a.score - b.score || a.s.name.localeCompare(b.s.name))
     .slice(0, limit)
     .map(({ s }) => ({ type: 'stop', stopId: s.stopId, name: s.name, detail: 'Fermata AMTAB', lat: s.lat, lon: s.lon }));
+}
+
+/**
+ * Indice locale di vie e luoghi (places-bari.json, generato da scripts/build-places.mjs):
+ * risponde subito mentre si scrive, senza servizi esterni.
+ */
+export function createPlaceIndex(rows = loadPlaceRows()) {
+  const items = rows.map(([name, detail, lat, lon, kind]) => ({ name, detail, lat, lon, kind, _tokens: tokens(name), _norm: normalizeText(name) }));
+  return {
+    size: items.length,
+    search(q, near = BARI_CENTER, limit = 8) {
+      const qt = tokens(q);
+      if (!qt.length) return [];
+      const qn = qt.join(' ');
+      const scored = [];
+      for (const p of items) {
+        let score = tokenScore(qt, p._tokens);
+        if (!score) continue;
+        if (p._norm.startsWith(qn)) score += 2;
+        scored.push({ p, score, d: distanceM(near.lat, near.lon, p.lat, p.lon) });
+      }
+      scored.sort((a, b) => b.score - a.score || a.d - b.d);
+      return scored.slice(0, limit).map(({ p }) => ({ type: 'place', name: p.name, detail: p.detail, lat: p.lat, lon: p.lon, kind: p.kind }));
+    },
+  };
+}
+
+function loadPlaceRows() {
+  try {
+    return JSON.parse(readFileSync(new URL('./places-bari.json', import.meta.url), 'utf8')).places;
+  } catch (err) {
+    console.warn('[geocode] indice luoghi non disponibile:', err.message);
+    return [];
+  }
 }
