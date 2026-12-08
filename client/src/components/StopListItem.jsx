@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import RouteBadge from './RouteBadge.jsx';
-import { formatDistance } from '../lib/geo.js';
+import { formatDistance, walkingMinutes } from '../lib/geo.js';
 
 export default function StopListItem({ stop, routesById, onOpen }) {
   const lines = (stop.routeIds || []).map((id) => routesById?.[id]).filter(Boolean).slice(0, 6);
@@ -13,7 +13,7 @@ export default function StopListItem({ stop, routesById, onOpen }) {
           <strong>{stop.name}</strong>
           <small>
             {stop.code || stop.id}
-            {stop.distance != null && ` · ${formatDistance(stop.distance)}`}
+            {stop.distance != null && ` · ${formatDistance(stop.distance)} · ${walkingMinutes(stop.distance)} min a piedi`}
           </small>
           {lines.length > 0 && (
             <span className="li-badges">

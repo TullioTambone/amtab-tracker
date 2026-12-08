@@ -10,6 +10,7 @@ import { searchStops, searchRoutes } from '../lib/search.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
 import { useRecents } from '../lib/storage.js';
 import AdsLink from '../components/AdsLink.jsx';
+import PlaceResults, { usePlaces } from '../components/PlaceResults.jsx';
 
 export default function SearchPage() {
   const { stops, error } = useStops();
@@ -31,6 +32,7 @@ export default function SearchPage() {
   }, [stops, q, geo.position]);
 
   const routeResults = useMemo(() => searchRoutes(routes.list, q), [routes.list, q]);
+  const { places, busy: placesBusy } = usePlaces(q, geo.position);
 
   return (
     <div className="page with-tabs">
@@ -117,14 +119,19 @@ export default function SearchPage() {
           <section>
             {routeResults.length > 0 && stopResults.length > 0 && <h2 className="section-title">Fermate</h2>}
             {stopResults.length === 0 ? (
-              routeResults.length === 0 && 
-              <Empty icon="stop" title="Nessun risultato" text="Controlla come è scritto, oppure prova con una parte del nome." />
+              routeResults.length === 0 && places.length === 0 && (placesBusy
+                ? <p className="muted small">Cerco vie e luoghi…</p>
+                : <Empty icon="stop" title="Nessun risultato" text="Controlla come è scritto, oppure prova con una parte del nome o della via." />)
             ) : (
               <ul className="list">
                 {stopResults.map((s) => <StopListItem key={s.id} stop={s} routesById={routes.byId} onOpen={push} />)}
               </ul>
             )}
           </section>
+        )}
+
+        {q && places.length > 0 && (
+          <PlaceResults places={places} stops={stops} routesById={routes.byId} onOpen={push} />
         )}
       </main>
     </div>

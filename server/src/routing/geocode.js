@@ -1,6 +1,8 @@
 // Ricerca luoghi (geocoding) gratuita basata su OpenStreetMap.
 // - "photon" (komoot, default): pensato anche per la ricerca mentre si digita.
-// - "nominatim": la policy d'uso vieta l'autocompletamento, quindi va chiamato solo all'invio.
+//   Se non risponde in fretta o non trova nulla, si ripiega su Nominatim.
+// - "nominatim": la policy d'uso vieta l'autocompletamento; qui è solo la riserva, con 1 richiesta/s e cache.
+// ponytail: due servizi pubblici gratuiti; con molto traffico serve un provider con chiave (es. Geoapify).
 // Entrambi i servizi pubblici chiedono uso moderato: cache, 1 richiesta/s e User-Agent identificativo.
 // In produzione con molto traffico conviene un'istanza propria o un provider a pagamento.
 
@@ -52,14 +54,16 @@ export function createGeocoder({
   userAgent = 'aquannpass/0.1 (PWA trasporti Bari)',
   fetchImpl = globalThis.fetch,
   timeoutMs = 6000,
+  photonTimeoutMs = 2500,
   bbox = BARI_BBOX,
 } = {}) {
   const cache = new TtlCache();
-  const queue = throttle(provider === 'nominatim' ? 1100 : 300);
+  const photonQueue = throttle(300);
+  const nominatimQueue = throttle(1100);
 
-  async function getJson(url) {
+  async function getJson(url, ms = timeoutMs) {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    const t = setTimeout(() => ctrl.abort(), ms);
     try {
       const r = await fetchImpl(url, { headers: { 'User-Agent': userAgent, Accept: 'application/json', 'Accept-Language': 'it' }, signal: ctrl.signal });
       if (!r.ok) throw new Error(`Geocoder HTTP ${r.status}`);
@@ -76,7 +80,7 @@ export function createGeocoder({
     u.searchParams.set('bbox', `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}`);
     u.searchParams.set('lat', String(near.lat));
     u.searchParams.set('lon', String(near.lon));
-    const j = await getJson(u);
+    const j = await getJson(u, photonTimeoutMs);
     return (j.features ?? []).map((f) => {
       const [lon, lat] = f.geometry.coordinates;
       const { name, detail } = photonLabel(f.properties ?? {});
@@ -93,14 +97,19 @@ export function createGeocoder({
     u.searchParams.set('viewbox', `${bbox.minLon},${bbox.maxLat},${bbox.maxLon},${bbox.minLat}`);
     u.searchParams.set('bounded', '1');
     const j = await getJson(u);
-    return j.map((x) => ({
-      type: 'place',
-      name: x.name || x.display_name.split(',')[0],
-      detail: x.display_name.split(',').slice(1, 3).join(',').trim(),
-      lat: +x.lat,
-      lon: +x.lon,
-      kind: x.type ?? null,
-    }));
+    return j.map((x) => {
+      const parts = x.display_name.split(',').map((p) => p.trim());
+      // Indirizzo con civico: "100, Corso Cavour, Quartiere…" → "Corso Cavour 100"
+      const civic = !x.name && /^\d+\w?$/.test(parts[0]);
+      return {
+        type: 'place',
+        name: civic ? `${parts[1]} ${parts[0]}` : x.name || parts[0],
+        detail: parts.slice(civic ? 2 : 1, civic ? 4 : 3).join(', '),
+        lat: +x.lat,
+        lon: +x.lon,
+        kind: x.type ?? null,
+      };
+    });
   }
 
   /** Cerca luoghi a Bari e dintorni. Lancia un errore se il servizio esterno non risponde. */
@@ -108,8 +117,17 @@ export function createGeocoder({
     const key = `${provider}:${q.toLowerCase()}`;
     const hit = cache.get(key);
     if (hit) return hit;
-    const res = await queue(() => (provider === 'nominatim' ? nominatim(q) : photon(q, near)));
-    const out = res.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && inBbox(p, bbox));
+    const clean = (res) => res.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon) && inBbox(p, bbox));
+    let out = [];
+    if (provider !== 'nominatim') {
+      try {
+        out = clean(await photonQueue(() => photon(q, near)));
+      } catch (err) {
+        console.warn('[geocode] photon:', err.message, '→ nominatim');
+      }
+    }
+    // Photon lento, giù o senza risultati: riserva Nominatim (se fallisce anche lui, l'errore sale).
+    if (!out.length) out = clean(await nominatimQueue(() => nominatim(q)));
     cache.set(key, out);
     return out;
   }

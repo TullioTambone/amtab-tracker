@@ -173,6 +173,26 @@ test('GET /api/geocode: luoghi + fermate, e fallback se il servizio cade', async
   });
 });
 
+test('geocode: se Photon non risponde usa Nominatim', async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(String(url));
+    if (String(url).includes('photon')) throw new Error('This operation was aborted');
+    return { ok: true, json: async () => [{ name: 'Via Giuseppe Re David', display_name: 'Via Giuseppe Re David, Municipio 2, Bari', lat: '41.1149925', lon: '16.8750106', type: 'residential' }] };
+  };
+  const res = await createGeocoder({ fetchImpl }).search('via giuseppe re david 115');
+  assert.equal(res.length, 1);
+  assert.equal(res[0].name, 'Via Giuseppe Re David');
+  assert.match(urls[1], /nominatim\.openstreetmap\.org/);
+});
+
+test('geocode Nominatim: indirizzo con civico diventa "Via numero"', async () => {
+  const fetchImpl = async () => ({ ok: true, json: async () => [{ name: '', display_name: '100, Corso Cavour, Quartiere Umbertino, Bari', lat: '41.12', lon: '16.87' }] });
+  const [p] = await createGeocoder({ provider: 'nominatim', fetchImpl }).search('corso cavour 100');
+  assert.equal(p.name, 'Corso Cavour 100');
+  assert.equal(p.detail, 'Quartiere Umbertino, Bari');
+});
+
 test('shapeSlice taglia il tracciato tra salita e discesa', () => {
   const shape = [[41.100, 16.860], [41.102, 16.862], [41.105, 16.865], [41.108, 16.868], [41.110, 16.870]];
   const stops = [{ lat: 41.1021, lon: 16.8621 }, { lat: 41.1081, lon: 16.8679 }];

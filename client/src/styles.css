@@ -449,3 +449,5 @@ button.route-badge:active { transform: scale(.95); }
 .ads-sheet .stack { display: flex; flex-direction: column; gap: 8px; }
 .map-wrap.with-ads .nearby-panel, .map-wrap.with-ads .sheet { bottom: 26px; }
 .map-wrap.with-ads .leaflet-bottom { bottom: 20px; }
+.place-detail { margin: -4px 2px 10px; }
+.place-hint { margin: 6px 2px 0; text-align: center; }
