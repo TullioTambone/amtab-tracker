@@ -9,6 +9,7 @@ import { useStops, useRoutes } from '../lib/hooks.js';
 import { searchStops, searchRoutes } from '../lib/search.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
 import { useRecents } from '../lib/storage.js';
+import AdsLink from '../components/AdsLink.jsx';
 
 export default function SearchPage() {
   const { stops, error } = useStops();
@@ -81,6 +82,14 @@ export default function SearchPage() {
                 </div>
               </section>
             )}
+            <AdsLink className="list-item ads-card">
+                <Icon name="near" size={20} className="muted" />
+                <span className="li-text">
+                  <strong>Hai un'attività a Bari?</strong>
+                  <small>Fatti trovare da chi aspetta il bus: scrivici</small>
+                </span>
+                <Icon name="chevron" size={18} className="muted" />
+            </AdsLink>
           </>
         )}
 

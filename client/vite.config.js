@@ -35,9 +35,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'AMTAB Bari Tracker',
-        short_name: 'AMTAB Bari',
-        description: 'Bus AMTAB in tempo reale, fermate e prossimi passaggi',
+        name: 'aquannpass',
+        short_name: 'aquannpass',
+        description: 'Bus di Bari in tempo reale, fermate e prossimi passaggi',
         lang: 'it',
         start_url: '/',
         scope: '/',
@@ -46,7 +46,7 @@ export default defineConfig({
         related_applications: [{ platform: 'webapp', url: '/manifest.webmanifest' }],
         orientation: 'portrait',
         background_color: '#f6f6f7',
-        theme_color: '#e30613',
+        theme_color: '#4F7A5A',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },

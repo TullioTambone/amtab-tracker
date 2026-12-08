@@ -76,7 +76,7 @@ export default function InstallPrompt({ enabled = true }) {
           <Icon name="close" />
         </button>
         <img className="install-icon" src="/pwa-192.png" alt="" width="64" height="64" />
-        <h2 id="install-title">Installa AMTAB Bari</h2>
+        <h2 id="install-title">Installa aquannpass</h2>
         <p className="install-lead">Aprila dalla schermata Home come un'app: si avvia più veloce, a schermo intero e funziona anche con poca rete.</p>
 
         {ios ? (

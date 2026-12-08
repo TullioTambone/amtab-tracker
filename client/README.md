@@ -1,4 +1,4 @@
-# AMTAB Bari Tracker – client PWA
+# aquannpass – client PWA
 
 Frontend React (Vite) installabile come PWA. Replica le schermate dell'app Flutter `amtab_bari_tracker`:
 

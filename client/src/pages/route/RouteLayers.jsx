@@ -7,7 +7,7 @@ import { legPath } from '../../lib/route.js';
 
 // Leaflet non accetta var(--x): i colori del tema si leggono al momento del disegno.
 const themeColor = (name, fallback) => cssVar(name) || fallback;
-export const lineColor = (gtfsColor) => routeColor(gtfsColor) ?? themeColor('--primary', '#e30613');
+export const lineColor = (gtfsColor) => routeColor(gtfsColor) ?? themeColor('--primary', '#4F7A5A');
 
 /** Adatta la vista ai punti dati, lasciando spazio per i pannelli sopra e sotto la mappa. */
 export function FitTo({ points, padTop = 30, padBottom = 30, maxZoom = 17 }) {
@@ -69,7 +69,7 @@ export default function RouteLayers({ itinerary, from, to, activeLeg = null, veh
         </CircleMarker>
       ))}
       {from && <CircleMarker center={[from.lat, from.lon]} radius={8} pathOptions={{ color: surface, weight: 3, fillColor: themeColor('--text', '#15171a'), fillOpacity: 1 }} />}
-      {to && <CircleMarker center={[to.lat, to.lon]} radius={10} pathOptions={{ color: surface, weight: 3, fillColor: themeColor('--primary', '#e30613'), fillOpacity: 1 }} />}
+      {to && <CircleMarker center={[to.lat, to.lon]} radius={10} pathOptions={{ color: surface, weight: 3, fillColor: themeColor('--primary', '#4F7A5A'), fillOpacity: 1 }} />}
       {shown.length > 0 && <BusLayer vehicles={shown} selectedId={mainVehicle} />}
     </>
   );

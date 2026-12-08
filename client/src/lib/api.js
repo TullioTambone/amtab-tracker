@@ -25,11 +25,24 @@ export const getStop = (id, opts) => get(`/stops/${enc(id)}`, opts);
 export const getArrivals = (id, opts = {}) => get(`/stops/${enc(id)}/arrivals${opts.limit ? `?limit=${opts.limit}` : ''}`, { ...opts, live: true });
 export const getRoute = (id, opts) => get(`/routes/${enc(id)}`, opts);
 
+// Al primo avvio il server può essere ancora in caricamento (503) o non raggiungibile:
+// si riprova da soli invece di lasciare la mappa senza fermate (~1 minuto in tutto).
+export async function getWithRetry(path, { tries = 8, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return await get(path);
+    } catch (e) {
+      if (i >= tries || (e.status && e.status !== 503)) throw e;
+      await wait(Math.min(1000 * 2 ** i, 10000));
+    }
+  }
+}
+
 // Dati che cambiano raramente: scaricati una volta e tenuti in memoria.
 function once(path) {
   let p = null;
   return () => {
-    if (!p) p = get(path).catch((e) => { p = null; throw e; });
+    if (!p) p = getWithRetry(path).catch((e) => { p = null; throw e; });
     return p;
   };
 }

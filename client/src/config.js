@@ -1,6 +1,6 @@
 // Configurazione dell'app. I colori sono in src/theme/theme.css.
 
-export const APP_NAME = 'AMTAB Bari';
+export const APP_NAME = 'aquannpass';
 
 /** Aggiornamenti periodici (ms). */
 export const REFRESH = {
@@ -14,8 +14,11 @@ export const NEARBY = { radius: 700, maxStops: 6, maxStopsWithArrivals: 4 };
 /** Una posizione più vecchia di così viene mostrata come "non aggiornata". */
 export const STALE_VEHICLE_MS = 3 * 60 * 1000;
 
+/** Email per chi vuole pubblicizzarsi nell'app. Vuota = i link "Pubblicizza la tua attività" non compaiono. */
+export const CONTACT_EMAIL = 'aquannpass@gmail.com';
+
 /** Zoom da cui la mappa mostra le fermate. */
-export const STOPS_MIN_ZOOM = 16;
+export const STOPS_MIN_ZOOM = 14;
 
 /**
  * Sfondi mappa per tema. Tile standard di OpenStreetMap: gratuite e senza chiave

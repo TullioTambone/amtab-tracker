@@ -413,3 +413,39 @@ button.route-badge:active { transform: scale(.95); }
 .install-actions .btn { width: 100%; }
 .install-never { background: none; border: 0; color: var(--text-3); font-size: .82rem; padding: 8px; text-decoration: underline; }
 @media (min-width: 700px) { .install-backdrop { align-items: center; } }
+
+/* Sponsor */
+.sponsor-icon img, .sponsor-icon span {
+  width: 40px; height: 40px; border-radius: 10px; object-fit: cover; display: flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 2px solid var(--map-stop); box-shadow: var(--shadow); font-weight: 700; color: var(--map-stop);
+}
+.sponsor-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.sponsor-offer { display: inline-block; margin: 0; padding: 4px 10px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.sponsor-ad-link { display: block; text-align: center; margin-top: 10px; font-size: .82rem; color: var(--text-2); }
+.sponsor-row {
+  width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 10px;
+  background: var(--surface-2); border: 0; border-radius: var(--radius-s); color: var(--text);
+}
+.sponsor-row img, .sponsor-ph { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; flex: none; display: flex; align-items: center; justify-content: center; background: var(--surface); font-weight: 700; }
+.sponsor-tag { font-size: .7rem; color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+.ads-card { margin-top: 24px; }
+
+/* Niente barre di scorrimento visibili: si scorre col dito o con la rotella. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+/* Scritta "Pubblicizza" sulla mappa, subito sopra il menù: pannelli e attribuzione si alzano per lasciarle spazio */
+.map-ads {
+  position: absolute; left: 0; right: 0; bottom: 4px; z-index: 640; text-align: center; pointer-events: none;
+  font-size: .75rem; font-weight: 600; color: var(--text); text-decoration: none;
+  text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 6px var(--bg);
+}
+.map-ads strong { color: var(--map-stop); }
+.map-ads button { pointer-events: auto; background: none; border: 0; padding: 0 6px; font: inherit; color: inherit; cursor: pointer; }
+.sponsor-ad-link { width: 100%; background: none; border: 0; cursor: pointer; }
+.ads-backdrop { position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, .35); }
+.ads-backdrop .ads-sheet { position: absolute; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); }
+.ads-sheet p { margin: 0; line-height: 1.45; color: var(--text-2); }
+.ads-sheet .stack { display: flex; flex-direction: column; gap: 8px; }
+.map-wrap.with-ads .nearby-panel, .map-wrap.with-ads .sheet { bottom: 26px; }
+.map-wrap.with-ads .leaflet-bottom { bottom: 20px; }

@@ -20,7 +20,7 @@ In GitHub: *Settings → Secrets and variables → Actions → scheda Variables*
 ### Piani Web/Cloud (metodo `git`)
 
 1. Fai un primo merge su `main` (o lancia il workflow a mano): si crea il branch `deploy`.
-2. hPanel → *Websites → Add website → Node.js Apps* → *Import Git repository* → autorizza GitHub e scegli `TullioTambone/amtab-tracker`.
+2. hPanel → *Websites → Add website → Node.js Apps* → *Import Git repository* → autorizza GitHub e scegli `TullioTambone/aquannpass`.
 3. Impostazioni di build:
    - **Branch**: `deploy`
    - **Framework preset**: Other
@@ -57,7 +57,7 @@ Le credenziali vanno solo nei secrets di GitHub, mai nel codice o in chat.
 | Variabile | Default | Note |
 | --- | --- | --- |
 | `PORT` | 3000 | su Hostinger Web/Cloud la imposta la piattaforma |
-| `GEOCODER_USER_AGENT` | `amtab-tracker/0.1 …` | consigliato aggiungere un contatto per Photon/Nominatim |
+| `GEOCODER_USER_AGENT` | `aquannpass/0.1 …` | consigliato aggiungere un contatto per Photon/Nominatim |
 | `CORS_ORIGIN` | vuoto | serve solo se il frontend sta su un altro dominio |
 | `POLL_INTERVAL_MS`, `GTFS_URL`, … | vedi `server/README.md` | |
 

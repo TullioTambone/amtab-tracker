@@ -1,7 +1,7 @@
 {
-  "name": "amtab-tracker-client",
+  "name": "aquannpass-client",
   "version": "0.1.0",
-  "description": "PWA React per AMTAB Bari Tracker",
+  "description": "PWA React di aquannpass (bus di Bari in tempo reale)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
