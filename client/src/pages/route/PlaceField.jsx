@@ -46,7 +46,7 @@ export default function PlaceField({ label, value, onChange, near, autoFocus, on
         .then((r) => { setResults(r); setErr(null); })
         .catch((e) => { if (e.name !== 'AbortError') setErr('Ricerca non disponibile, riprova'); })
         .finally(() => setBusy(false));
-    }, 350);
+    }, 500); // pausa: la riserva Nominatim non va chiamata a ogni lettera
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [text, open, near, value?.name]);
 

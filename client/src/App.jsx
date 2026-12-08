@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { trackPage } from './lib/stats.js';
 import MapPage from './pages/MapPage.jsx';
 import SearchPage from './pages/SearchPage.jsx';
 import StopPage from './pages/StopPage.jsx';
@@ -11,6 +13,7 @@ export default function App() {
   const location = useLocation();
   const { pathname, search } = location;
   // Niente barra in basso nella pagina fermata e durante la guida del percorso.
+  useEffect(() => trackPage(pathname), [pathname]);
   const showTabs = !pathname.startsWith('/fermata/') && !(pathname === '/percorso' && /[?&]vai=1/.test(search));
   return (
     <>

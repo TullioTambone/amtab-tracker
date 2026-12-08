@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
 import { adsGmail, adsMailto } from '../lib/sponsors.js';
 import { CONTACT_EMAIL } from '../config.js';
+import { trackEvent } from '../lib/stats.js';
 
 /**
  * Link "Pubblicizza la tua attività": apre una scheda con più modi per scrivere.
@@ -15,7 +16,7 @@ export default function AdsLink({ className, children }) {
   const copy = () => navigator.clipboard?.writeText(CONTACT_EMAIL).then(() => setCopied(true), () => {});
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}>{children}</button>
+      <button type="button" className={className} onClick={() => { trackEvent('pubblicita/apri', 'Pubblicità: scheda aperta'); setOpen(true); }}>{children}</button>
       {open && createPortal(
         <div className="ads-backdrop" onClick={() => setOpen(false)}>
           <div className="sheet ads-sheet" role="dialog" aria-label="Pubblicizza la tua attività" onClick={(e) => e.stopPropagation()}>
@@ -31,7 +32,7 @@ export default function AdsLink({ className, children }) {
               <p>Scrivici a <strong>{CONTACT_EMAIL}</strong> con nome, indirizzo e cosa offri: ti rispondiamo con le proposte.</p>
             </div>
             <div className="stack">
-              <a className="btn primary block" href={adsGmail()} target="_blank" rel="noreferrer">Scrivi con Gmail</a>
+              <a className="btn primary block" href={adsGmail()} target="_blank" rel="noreferrer" onClick={() => trackEvent('pubblicita/gmail', 'Pubblicità: scrivi con Gmail')}>Scrivi con Gmail</a>
               <div className="sheet-actions">
                 <a className="btn ghost" href={adsMailto()}>App email</a>
                 <button className="btn ghost" onClick={copy}>{copied ? 'Copiato' : 'Copia indirizzo'}</button>
