@@ -3,7 +3,7 @@
 import { compareRouteNames, normalizeText, tokens } from './gtfs/text.js';
 import { distanceM } from './geo.js';
 
-function tokenScore(qTokens, docTokens) {
+export function tokenScore(qTokens, docTokens) {
   let score = 0;
   for (const q of qTokens) {
     let best = 0;

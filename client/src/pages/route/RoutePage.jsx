@@ -5,7 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import BaseLayer from '../../components/BaseLayer.jsx';
 import Empty from '../../components/Empty.jsx';
 import PlaceField, { MY_POSITION, saveRecent } from './PlaceField.jsx';
-import RouteLayers, { FitTo } from './RouteLayers.jsx';
+import RouteLayers, { FitTo, StopsLayer } from './RouteLayers.jsx';
 import Sheet from './Sheet.jsx';
 import NavView from './NavView.jsx';
 import { ItineraryCard, ItineraryDetails } from './Itinerary.jsx';
@@ -114,7 +114,10 @@ function Planner({ from, to, time, update }) {
     return pts;
   }, [current, from, to, byTrip]);
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const padBottom = snap === 'peek' ? 150 : snap === 'half' ? Math.round(vh * 0.48) + 20 : 40;
+  // Da 900px in su le soluzioni stanno in un pannello a sinistra (vedi route.css).
+  const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches;
+  const padBottom = wide ? 40 : snap === 'peek' ? 150 : snap === 'half' ? Math.round(vh * 0.48) + 20 : 40;
+  const padLeft = wide && to ? 450 : 30;
 
   const start = (it) => {
     sessionStorage.setItem(NAV_KEY, JSON.stringify(it));
@@ -135,9 +138,10 @@ function Planner({ from, to, time, update }) {
   return (
     <div className="page with-tabs rp">
       <div className="rp-map">
-        <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map">
+        <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map" preferCanvas>
           <BaseLayer />
-          <FitTo points={mapPoints} padTop={editing ? 200 : 80} padBottom={padBottom} />
+          <FitTo points={mapPoints} padTop={editing && !wide ? 200 : 80} padBottom={padBottom} padLeft={padLeft} />
+          <StopsLayer />
           <MapPicker active={!!picking} onPick={(p) => { setPlace(picking, p); setPicking(null); }} />
           <RouteLayers itinerary={loading ? null : current} from={from} to={to} vehicles={vehicles} liveByTrip={byTrip} allBuses={loading || !current} />
         </MapContainer>
