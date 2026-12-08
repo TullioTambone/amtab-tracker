@@ -159,7 +159,7 @@ test('GET /api/geocode: luoghi + fermate, e fallback se il servizio cade', async
     assert.equal(j[0].name, 'Teatro Petruzzelli');
     assert.equal(j[0].detail, 'Corso Cavour, Bari');
     assert.match(calls[0].url, /photon\.komoot\.io.*bbox=/);
-    assert.match(calls[0].ua, /amtab-tracker/);
+    assert.match(calls[0].ua, /aquannpass/);
     await fetch(`${base}/geocode?q=Petruzzelli`); // dalla cache
     assert.equal(calls.length, 1);
   });

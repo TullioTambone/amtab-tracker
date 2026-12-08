@@ -1,5 +1,5 @@
 {
-  "name": "amtab-tracker-server",
+  "name": "aquannpass-server",
   "version": "0.1.0",
   "private": true,
   "description": "Backend Node.js per AMTAB Bari: polling dei feed GTFS-RT JSON, cache in memoria e API REST",

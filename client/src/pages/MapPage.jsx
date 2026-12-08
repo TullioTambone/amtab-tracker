@@ -12,6 +12,9 @@ import LiveStatus from '../components/LiveStatus.jsx';
 import MapStyleSheet from '../components/MapStyleSheet.jsx';
 import NearbyPanel from '../components/NearbyPanel.jsx';
 import InstallButton from '../components/InstallButton.jsx';
+import SponsorSheet, { SponsorMarkers } from '../components/SponsorSheet.jsx';
+import { useSponsors, adsMailto } from '../lib/sponsors.js';
+import AdsLink from '../components/AdsLink.jsx';
 import { getRoute } from '../lib/api.js';
 import { useLiveVehicles } from '../lib/useLiveVehicles.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
@@ -64,13 +67,15 @@ export default function MapPage() {
   const geo = useGeolocation();
   const { theme } = useTheme();
 
-  const [view, setView] = useState({ zoom: 13, bounds: null });
+  const [view, setView] = useState({ zoom: 14, bounds: null });
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [selectedStop, setSelectedStop] = useState(null);
   const [follow, setFollow] = useState(false);
   const [routeDetail, setRouteDetail] = useState(null);
   const [flyTo, setFlyTo] = useState(null);
   const [stylesOpen, setStylesOpen] = useState(false);
+  const sponsors = useSponsors();
+  const [sponsor, setSponsor] = useState(null);
   const [, tick] = useState(0);
 
   useEffect(() => {
@@ -129,7 +134,8 @@ export default function MapPage() {
   const visibleStops = useMemo(() => {
     if (lineId && routeDetail?.stops) return routeDetail.stops;
     if (!stops || view.zoom < STOPS_MIN_ZOOM || !view.bounds) return [];
-    return stops.filter((s) => view.bounds.contains([s.lat, s.lon])).slice(0, 300);
+    // ponytail: tetto 1000 marker (canvas regge bene); clustering se le fermate crescono molto
+    return stops.filter((s) => view.bounds.contains([s.lat, s.lon])).slice(0, 1000);
   }, [stops, view, lineId, routeDetail]);
 
   const stopColor = lineId ? lineColor : cssVar('--map-stop');
@@ -137,10 +143,10 @@ export default function MapPage() {
 
   return (
     <div className="page with-tabs map-page">
-      <div className="map-wrap">
-        <MapContainer center={BARI_CENTER} zoom={13} zoomControl={false} className="map" preferCanvas>
+      <div className={`map-wrap ${adsMailto() ? 'with-ads' : ''}`}>
+        <MapContainer center={BARI_CENTER} zoom={14} zoomControl={false} className="map" preferCanvas>
           <BaseLayer />
-          <MapEvents onView={setView} onClick={() => { setSelectedStop(null); setSelectedVehicle(null); setFollow(false); }} />
+          <MapEvents onView={setView} onClick={() => { setSelectedStop(null); setSelectedVehicle(null); setSponsor(null); setFollow(false); }} />
           <Fly to={flyTo} />
           {shapes.length > 0 && <FitShapes shapes={shapes} />}
           {shapes.map((s, i) => (
@@ -150,9 +156,9 @@ export default function MapPage() {
             <CircleMarker
               key={s.id}
               center={[s.lat, s.lon]}
-              radius={selectedStop?.id === s.id ? 9 : 6}
+              radius={selectedStop?.id === s.id ? 9 : view.zoom >= 16 ? 6 : view.zoom === 15 ? 4.5 : 3.5}
               bubblingMouseEvents={false}
-              pathOptions={{ color: surface, weight: 2, fillColor: stopColor, fillOpacity: 1 }}
+              pathOptions={{ color: surface, weight: view.zoom >= 16 ? 2 : 1, fillColor: stopColor, fillOpacity: 1 }}
               eventHandlers={{
                 click: () => {
                   setStylesOpen(false);
@@ -170,6 +176,9 @@ export default function MapPage() {
               )}
               <CircleMarker center={[geo.position.lat, geo.position.lon]} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: cssVar('--map-me'), fillOpacity: 1 }} />
             </>
+          )}
+          {!lineId && view.zoom >= STOPS_MIN_ZOOM && (
+            <SponsorMarkers sponsors={sponsors} onSelect={(sp) => { setStylesOpen(false); setSelectedStop(null); setSelectedVehicle(null); setSponsor(sp); }} />
           )}
           <BusLayer
             vehicles={shown}
@@ -234,9 +243,11 @@ export default function MapPage() {
         </div>
         <FlyOnFirstFix position={geo.position} onFix={(p) => setFlyTo([p.lat, p.lon])} />
 
+        <div className="map-ads"><AdsLink>Hai un'attività a Bari? <strong>Pubblicizzala qui</strong></AdsLink></div>
+
         {stylesOpen && <MapStyleSheet onClose={() => setStylesOpen(false)} />}
 
-        {!selectedStop && !vehicle && !stylesOpen && (
+        {!selectedStop && !vehicle && !stylesOpen && !sponsor && (
           <NearbyPanel
             onFocusStop={(st) => {
               setSelectedStop(st);
@@ -250,9 +261,12 @@ export default function MapPage() {
             key={selectedStop.id}
             stop={selectedStop}
             onClose={() => setSelectedStop(null)}
+            sponsors={sponsors}
+            onSponsor={(sp) => { setSelectedStop(null); setSponsor(sp); }}
             onRoute={(id) => { setSelectedStop(null); setLine(id); }}
           />
         )}
+        {sponsor && <SponsorSheet key={sponsor.id} sponsor={sponsor} onClose={() => setSponsor(null)} />}
         {vehicle && (
           <VehicleSheet
             vehicle={vehicle}

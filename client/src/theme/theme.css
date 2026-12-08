@@ -1,17 +1,18 @@
 /*
  * Temi dell'app. Per cambiare i colori modifica solo le variabili "--brand-*"
  * e, se serve, i singoli token dei due temi qui sotto.
- * Colori ispirati al Bari: rosso e bianco.
+ * Verde ulivo (colore principale) e terracotta (fermate e accenti).
  */
 :root {
-  --brand-red: #e30613;
-  --brand-red-dark: #b8000c;
+  --brand-olive: #4f7a5a;
+  --brand-olive-dark: #3a5c43;
+  --brand-terracotta: #c8553d;
   --brand-white: #ffffff;
   --brand-ink: #15171a;
 
   --ok: #12a150;
   --warn: #e08a00;
-  --danger: var(--brand-red);
+  --danger: #b3412b;
 
   --radius-s: 8px;
   --radius-m: 14px;
@@ -31,13 +32,13 @@
   --text-2: #5f6368;
   --text-3: #9aa0a6;
   --border: #e6e6e9;
-  --primary: var(--brand-red);
-  --primary-strong: var(--brand-red-dark);
+  --primary: var(--brand-olive);
+  --primary-strong: var(--brand-olive-dark);
   --on-primary: var(--brand-white);
-  --primary-soft: #fde8ea;
+  --primary-soft: #e4eee6;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.06);
   --shadow-strong: 0 8px 30px rgba(0, 0, 0, 0.18);
-  --map-stop: var(--brand-red);
+  --map-stop: var(--brand-terracotta);
   --map-me: #1a73e8;
 }
 
@@ -51,12 +52,12 @@
   --text-2: #b4b7bd;
   --text-3: #7c8088;
   --border: #2c2d31;
-  --primary: #ff3b47;
-  --primary-strong: #ff5c66;
+  --primary: #6a9e74;
+  --primary-strong: #7fb089;
   --on-primary: #ffffff;
-  --primary-soft: #3a1417;
+  --primary-soft: #1d2a20;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-strong: 0 8px 30px rgba(0, 0, 0, 0.6);
-  --map-stop: #ff3b47;
+  --map-stop: #e07a5f;
   --map-me: #5aa2ff;
 }
