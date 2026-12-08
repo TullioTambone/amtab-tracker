@@ -122,6 +122,18 @@
 .rp-step details summary { cursor: pointer; color: var(--text-2); font-size: .84rem; }
 .rp-mini-stops { margin: 4px 0; padding-left: 16px; color: var(--text-2); font-size: .82rem; }
 
+/* Schermi larghi: soluzioni in un pannello a sinistra sotto la ricerca, come la tab Mappa */
+@media (min-width: 900px) {
+  .rp-search { left: 16px; right: auto; width: 400px; }
+  .rp-sheet, .rp-sheet.peek, .rp-sheet.half, .rp-sheet.full {
+    left: 16px; right: auto; width: 400px; height: auto;
+    top: calc(86px + env(safe-area-inset-top)); bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
+    border-radius: var(--radius-m); box-shadow: var(--shadow-strong); transition: none;
+  }
+  .rp-sheet-grip { cursor: default; padding-top: 12px; }
+  .rp-sheet-handle { display: none; }
+}
+
 /* Guida passo passo */
 .rp-nav { position: relative; display: flex; flex-direction: column; height: 100dvh; }
 .rp-nav-card {

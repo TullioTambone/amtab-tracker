@@ -12,6 +12,7 @@ export default function Sheet({ snap, onSnap, header, children }) {
   const drag = useRef(null);
 
   const onDown = (e) => {
+    if (window.matchMedia('(min-width: 900px)').matches) return; // pannello laterale: niente trascinamento
     const el = ref.current;
     drag.current = { y: e.clientY, h: el.offsetHeight, moved: false, parentH: el.parentElement.offsetHeight };
     e.currentTarget.setPointerCapture(e.pointerId);

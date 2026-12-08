@@ -4,7 +4,7 @@
 import express from 'express';
 import { Timetable } from './timetable.js';
 import { createPlanner } from './planner.js';
-import { createGeocoder, searchStops, BARI_BBOX } from './geocode.js';
+import { createGeocoder, createPlaceIndex, searchStops, BARI_BBOX } from './geocode.js';
 import { legLive } from './live.js';
 import { tripProgress } from '../realtime.js';
 
@@ -24,9 +24,10 @@ const inArea = (p) => p.lat >= SERVICE_AREA.minLat && p.lat <= SERVICE_AREA.maxL
  * @param {() => object|null} deps.getRoutingInput  restituisce l'input del routing (GtfsData.toRoutingInput()) o null se non pronto
  * @param {() => ({gtfs, rtIndex, nowMs})|null} [deps.getLiveContext]  GTFS + indice realtime per lo stato live dei bus
  * @param {ReturnType<typeof createGeocoder>} [deps.geocoder]
+ * @param {ReturnType<typeof createPlaceIndex>} [deps.places]  vie e luoghi locali per i suggerimenti immediati
  * @param {() => number} [deps.clock]  "adesso" (in modalità fixtures segue l'orario dei feed di esempio)
  */
-export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder = createGeocoder(), clock = Date.now }) {
+export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder = createGeocoder(), places = createPlaceIndex(), clock = Date.now }) {
   const router = express.Router();
   let cached = { input: null, tt: null, planner: null };
 
@@ -98,13 +99,18 @@ export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder 
     if (q.length < 2) return res.json([]);
     const near = parsePoint(`${req.query.lat},${req.query.lon}`) ?? undefined;
     const stops = current()?.tt ? searchStops(current().tt.stops, q) : [];
+    // Vie e luoghi dall'indice locale: immediati. Il servizio esterno serve solo per il numero civico
+    // ("via sparano 10") o se l'indice non trova nulla.
+    const civic = /\d/.test(q);
+    const local = places.search(civic ? q.replace(/\d+\w?/g, ' ') : q, near);
+    if (local.length && !civic) return res.set('Cache-Control', 'public, max-age=3600').json([...local, ...stops]);
     try {
-      const places = await geocoder.search(q, near);
-      res.set('Cache-Control', 'public, max-age=3600').json([...places, ...stops]);
+      const found = await geocoder.search(q, near);
+      res.set('Cache-Control', 'public, max-age=3600').json([...found, ...local.filter((l) => !found.some((f) => f.name === l.name)), ...stops].slice(0, 16));
     } catch (err) {
-      // Servizio esterno non disponibile: restituiamo almeno le fermate.
+      // Servizio esterno non disponibile: restituiamo almeno vie locali e fermate.
       console.warn('[geocode]', err.message);
-      if (stops.length) return res.set('X-Geocoder-Error', '1').json(stops);
+      if (local.length || stops.length) return res.set('X-Geocoder-Error', '1').json([...local, ...stops]);
       next(Object.assign(new Error('Ricerca luoghi non disponibile'), { status: 502 }));
     }
   });

@@ -6,7 +6,7 @@ import { loadGtfs } from '../src/gtfs/loader.js';
 import { Timetable } from '../src/routing/timetable.js';
 import { createPlanner, shapeSlice } from '../src/routing/planner.js';
 import { createRoutingRouter } from '../src/routing/router.js';
-import { createGeocoder, searchStops } from '../src/routing/geocode.js';
+import { createGeocoder, createPlaceIndex, searchStops } from '../src/routing/geocode.js';
 import { legLive } from '../src/routing/live.js';
 import { indexRealtime } from '../src/realtime.js';
 import { serviceMidnightMs, toServiceTime, prevDate } from '../src/routing/time.js';
@@ -153,7 +153,7 @@ test('GET /api/geocode: luoghi + fermate, e fallback se il servizio cade', async
     ] }) };
   };
   const geocoder = createGeocoder({ fetchImpl });
-  await withRouter({ getRoutingInput: () => input, geocoder }, async (base) => {
+  await withRouter({ getRoutingInput: () => input, geocoder, places: createPlaceIndex([]) }, async (base) => {
     let j = await (await fetch(`${base}/geocode?q=petruzzelli`)).json();
     assert.equal(j.length, 1);
     assert.equal(j[0].name, 'Teatro Petruzzelli');
@@ -164,12 +164,32 @@ test('GET /api/geocode: luoghi + fermate, e fallback se il servizio cade', async
     assert.equal(calls.length, 1);
   });
   const broken = createGeocoder({ fetchImpl: async () => ({ ok: false, status: 503 }) });
-  await withRouter({ getRoutingInput: () => input, geocoder: broken }, async (base) => {
+  await withRouter({ getRoutingInput: () => input, geocoder: broken, places: createPlaceIndex([]) }, async (base) => {
     let r = await fetch(`${base}/geocode?q=lungomare`);
     assert.equal(r.status, 200);
     assert.equal((await r.json())[0].stopId, 'S5');
     r = await fetch(`${base}/geocode?q=zzzz`);
     assert.equal(r.status, 502);
+  });
+});
+
+test("geocode: vie dall'indice locale, servizio esterno solo col numero civico", async () => {
+  const calls = [];
+  const geocoder = { search: async (q) => { calls.push(q); return [{ type: 'place', name: 'Via Sparano da Bari 10', lat: 41.123, lon: 16.869 }]; } };
+  const places = createPlaceIndex([
+    ['Via Sparano da Bari', 'Bari', 41.1237, 16.8695, 'street'],
+    ['Corso Cavour', 'Bari', 41.1227, 16.8727, 'street'],
+    ['Corso Conte di Cavour', 'Modugno', 41.082, 16.781, 'street'],
+  ]);
+  await withRouter({ getRoutingInput: () => input, geocoder, places }, async (base) => {
+    let j = await (await fetch(`${base}/geocode?q=cavour`)).json();
+    assert.deepEqual(j.filter((p) => p.type === 'place').map((p) => p.name), ['Corso Cavour', 'Corso Conte di Cavour'], 'più vicina a Bari prima');
+    j = await (await fetch(`${base}/geocode?q=via%20spar`)).json();
+    assert.equal(j[0].name, 'Via Sparano da Bari');
+    assert.equal(calls.length, 0, 'niente servizio esterno mentre si scrive');
+    j = await (await fetch(`${base}/geocode?q=via%20sparano%2010`)).json();
+    assert.deepEqual(calls, ['via sparano 10']);
+    assert.deepEqual(j.map((p) => p.name).slice(0, 2), ['Via Sparano da Bari 10', 'Via Sparano da Bari']);
   });
 });
 
@@ -180,10 +200,18 @@ test('geocode: se Photon non risponde usa Nominatim', async () => {
     if (String(url).includes('photon')) throw new Error('This operation was aborted');
     return { ok: true, json: async () => [{ name: 'Via Giuseppe Re David', display_name: 'Via Giuseppe Re David, Municipio 2, Bari', lat: '41.1149925', lon: '16.8750106', type: 'residential' }] };
   };
-  const res = await createGeocoder({ fetchImpl }).search('via giuseppe re david 115');
+  let t = 0;
+  const geo = createGeocoder({ fetchImpl, now: () => t });
+  const res = await geo.search('via giuseppe re david 115');
   assert.equal(res.length, 1);
   assert.equal(res[0].name, 'Via Giuseppe Re David');
   assert.match(urls[1], /nominatim\.openstreetmap\.org/);
+  // Photon giù: le ricerche successive vanno dritte a Nominatim, senza aspettare il timeout.
+  await geo.search('via sparano');
+  assert.equal(urls.filter((u) => u.includes('photon')).length, 1);
+  t = 6 * 60 * 1000; // passata la pausa si riprova Photon
+  await geo.search('corso cavour');
+  assert.equal(urls.filter((u) => u.includes('photon')).length, 2);
 });
 
 test('geocode Nominatim: indirizzo con civico diventa "Via numero"', async () => {
