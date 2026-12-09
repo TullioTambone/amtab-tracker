@@ -5,6 +5,7 @@ import BaseLayer from '../../components/BaseLayer.jsx';
 import RouteBadge from '../../components/RouteBadge.jsx';
 import RouteLayers, { FitTo } from './RouteLayers.jsx';
 import { useRouteLive } from './useRouteLive.js';
+import { useWalkPaths } from './useWalkPaths.js';
 import { useLiveVehicles } from '../../lib/useLiveVehicles.js';
 import { useNow } from '../../lib/hooks.js';
 import { cssVar } from '../../theme/cssVar.js';
@@ -75,6 +76,7 @@ export default function NavView({ itinerary, onExit }) {
   const alerted = useRef(new Set());
   const { pos, error: posError } = useWatchPosition();
   const { byTrip } = useRouteLive(itinerary);
+  const drawn = useWalkPaths(itinerary); // tratti a piedi lungo le strade, solo per il disegno
   const { vehicles } = useLiveVehicles();
   const now = useNow(10000);
   useWakeLock();
@@ -110,10 +112,11 @@ export default function NavView({ itinerary, onExit }) {
   if (hasBus && !busRef.current) busRef.current = [live.vehicle.lat, live.vehicle.lon];
   if (!hasBus) busRef.current = null;
   const legPoints = useMemo(() => {
-    const pts = leg ? legPath(leg) : [];
+    const drawnLeg = drawn.legs[step.legIndex];
+    const pts = drawnLeg ? legPath(drawnLeg) : [];
     return busRef.current ? [...pts, busRef.current] : pts;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leg, hasBus]);
+  }, [drawn, step.legIndex, hasBus]);
   const surface = cssVar('--surface') || '#fff';
 
   return (
@@ -133,7 +136,7 @@ export default function NavView({ itinerary, onExit }) {
         <MapContainer center={BARI_CENTER} zoom={15} zoomControl={false} className="map">
           <BaseLayer />
           <FitTo points={legPoints} padTop={20} padBottom={20} />
-          <RouteLayers itinerary={itinerary} activeLeg={step.legIndex} vehicles={vehicles} liveByTrip={byTrip} selectedVehicleId={live?.vehicle?.id} />
+          <RouteLayers itinerary={drawn} activeLeg={step.legIndex} vehicles={vehicles} liveByTrip={byTrip} selectedVehicleId={live?.vehicle?.id} />
           {pos && <Circle center={[pos.lat, pos.lon]} radius={pos.accuracy ?? 0} pathOptions={{ color: cssVar('--map-me') || '#1a73e8', weight: 0, fillOpacity: 0.12 }} />}
           {pos && <CircleMarker center={[pos.lat, pos.lon]} radius={8} pathOptions={{ color: surface, weight: 3, fillColor: cssVar('--map-me') || '#1a73e8', fillOpacity: 1 }} />}
           <Follow pos={pos} enabled={follow} />

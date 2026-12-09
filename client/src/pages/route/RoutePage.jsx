@@ -10,6 +10,7 @@ import Sheet from './Sheet.jsx';
 import NavView from './NavView.jsx';
 import { ItineraryCard, ItineraryDetails } from './Itinerary.jsx';
 import { useRouteLive } from './useRouteLive.js';
+import { useWalkPaths } from './useWalkPaths.js';
 import { planRoute } from '../../lib/api.js';
 import { useLiveVehicles } from '../../lib/useLiveVehicles.js';
 import { useGeolocation } from '../../lib/useGeolocation.js';
@@ -103,6 +104,7 @@ function Planner({ from, to, time, update }) {
   const tags = useMemo(() => itineraryTags(itineraries), [itineraries]);
   const current = itineraries[selected];
   const { byTrip } = useRouteLive(current, { enabled: !!current });
+  const drawn = useWalkPaths(current); // tratti a piedi lungo le strade, solo per il disegno
 
   const mapPoints = useMemo(() => {
     if (!current) return [from, to].filter(Boolean).map((p) => [p.lat, p.lon]);
@@ -143,7 +145,7 @@ function Planner({ from, to, time, update }) {
           <FitTo points={mapPoints} padTop={editing && !wide ? 200 : 80} padBottom={padBottom} padLeft={padLeft} />
           <StopsLayer />
           <MapPicker active={!!picking} onPick={(p) => { setPlace(picking, p); setPicking(null); }} />
-          <RouteLayers itinerary={loading ? null : current} from={from} to={to} vehicles={vehicles} liveByTrip={byTrip} allBuses={loading || !current} />
+          <RouteLayers itinerary={loading ? null : drawn} from={from} to={to} vehicles={vehicles} liveByTrip={byTrip} allBuses={loading || !current} />
         </MapContainer>
         {picking && (
           <div className="rp-pick">
@@ -204,7 +206,7 @@ function Planner({ from, to, time, update }) {
               ))}
             </ul>
           )}
-          {result && <p className="legend rp-pad">Orari AMTAB con ritardi live quando disponibili. Ricerca luoghi © OpenStreetMap.</p>}
+          {result && <p className="legend rp-pad">Orari AMTAB con ritardi live quando disponibili. Ricerca luoghi e percorsi a piedi © <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">OpenStreetMap</a>, routing FOSSGIS.</p>}
         </Sheet>
       )}
       {!to && !editing && <div />}

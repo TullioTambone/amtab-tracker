@@ -215,6 +215,10 @@ button.route-badge:active { transform: scale(.95); }
 .leaflet-control-attribution a { color: var(--text-2) !important; }
 
 .map-top { position: absolute; top: 0; left: 0; right: 0; z-index: 600; padding: calc(10px + env(safe-area-inset-top)) 64px 0 10px; pointer-events: none; }
+.map-search {
+  display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; margin-bottom: 8px; pointer-events: auto;
+  background: var(--surface); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; box-shadow: var(--shadow); font-size: .95rem;
+}
 .line-chips { display: flex; gap: 6px; overflow-x: auto; pointer-events: auto; scrollbar-width: none; padding: 2px; }
 .line-chips::-webkit-scrollbar { display: none; }
 .chip {
@@ -276,6 +280,10 @@ button.route-badge:active { transform: scale(.95); }
 .sheet-title strong { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-title small { color: var(--text-2); font-size: .82rem; }
 .sheet-body { overflow-y: auto; margin: 6px 0 12px; }
+.sheet-grip { margin: -6px -16px 0; padding: 6px 0 4px; cursor: grab; touch-action: none; }
+.sheet.expanded { max-height: none; top: calc(10px + env(safe-area-inset-top)); }
+.sheet.expanded .sheet-body { flex: 1; margin-bottom: 0; }
+.rot90 { transform: rotate(-90deg); }
 .sheet-actions { display: flex; gap: 8px; }
 .sheet-actions .btn { flex: 1; }
 .next-stop { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: .92rem; }
@@ -372,6 +380,7 @@ button.route-badge:active { transform: scale(.95); }
 :root[data-map-style='retro'] .fab-sm,
 :root[data-map-style='retro'] .map-status,
 :root[data-map-style='retro'] .chip,
+:root[data-map-style='retro'] .map-search,
 :root[data-map-style='retro'] .line-active {
   border-radius: 0; border: 2px solid #1b1b1b; box-shadow: 3px 3px 0 #1b1b1b;
 }
@@ -451,3 +460,14 @@ button.route-badge:active { transform: scale(.95); }
 .map-wrap.with-ads .leaflet-bottom { bottom: 20px; }
 .place-detail { margin: -4px 2px 10px; }
 .place-hint { margin: 6px 2px 0; text-align: center; }
+
+/* Orari */
+.line-map { position: relative; height: 220px; overflow: hidden; margin: 4px 0 12px; }
+.line-map .map { position: absolute; inset: 0; }
+.tt-controls { display: flex; gap: 8px; margin-bottom: 12px; }
+.tt-controls select, .tt-controls input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border-radius: var(--radius-m); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+.tt-controls input { flex: none; }
+.tt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.tt-grid span { text-align: center; padding: 8px 0; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-variant-numeric: tabular-nums; font-weight: 600; }
+.tt-grid .past { opacity: .45; }
+.tt-grid .next { background: var(--primary); color: #fff; border-color: var(--primary); }

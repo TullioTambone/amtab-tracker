@@ -102,6 +102,15 @@ test('API GTFS: fermate, arrivi, linee, percorso, ricerca', async () => {
     assert.ok(r02.shapes.length >= 1 && r02.shapes[0][0].length === 2);
     assert.ok(r02.stops.length > 10);
     await j('/api/routes/XYZ', 404);
+    const tt = await j(`/api/routes/${encodeURIComponent('02/')}/timetable?date=20260320`);
+    assert.equal(tt.date, '20260320');
+    assert.ok(tt.directions.length >= 1);
+    const d0 = tt.directions[0];
+    assert.ok(d0.trips.length > 0 && d0.trips.every((row) => row.length === d0.stops.length));
+    const firsts = d0.trips.map((row) => row.find((x) => x !== null));
+    assert.ok(firsts.every((x, i) => i === 0 || x >= firsts[i - 1]), 'corse in ordine di orario');
+    assert.equal((await j(`/api/routes/${encodeURIComponent('02/')}/timetable?date=20990101`)).directions.length, 0);
+    await j('/api/routes/XYZ/timetable', 404);
     const s = await j('/api/search?q=dazeglio');
     assert.equal(s.stops[0].id, '01378004');
     assert.equal(s.stops[0].routes[0].shortName, '33');

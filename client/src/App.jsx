@@ -8,13 +8,14 @@ import TabBar from './components/TabBar.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
 import RoutePage from './pages/route/RoutePage.jsx';
+import TimetablePage from './pages/TimetablePage.jsx';
 
 export default function App() {
   const location = useLocation();
   const { pathname, search } = location;
-  // Niente barra in basso nella pagina fermata e durante la guida del percorso.
+  // Niente barra in basso nella pagina fermata, nella ricerca (si apre dalla mappa) e durante la guida del percorso.
   useEffect(() => trackPage(pathname), [pathname]);
-  const showTabs = !pathname.startsWith('/fermata/') && !(pathname === '/percorso' && /[?&]vai=1/.test(search));
+  const showTabs = !pathname.startsWith('/fermata/') && pathname !== '/cerca' && !(pathname === '/percorso' && /[?&]vai=1/.test(search));
   return (
     <>
       <Routes>
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/cerca" element={<SearchPage />} />
         <Route path="/fermata/:id" element={<StopPage />} />
         <Route path="/percorso" element={<RoutePage />} />
+        <Route path="/orari" element={<TimetablePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {showTabs && <TabBar />}

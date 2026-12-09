@@ -3,7 +3,7 @@ import { TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { useTheme } from '../theme/useTheme.js';
 import { useMapStyle } from '../theme/useMapStyle.js';
-import { MAP_TILES, OFM_ATTRIBUTION } from '../config.js';
+import { MAP_TILES, OFM_ATTRIBUTION, AMTAB_ATTRIBUTION } from '../config.js';
 import { cssVar } from '../theme/cssVar.js';
 import { retroStyle, splitLabels } from '../map/retroStyle.js';
 import { patternImage, PATTERN_NAMES } from '../map/retroPatterns.js';
@@ -31,6 +31,13 @@ export default function BaseLayer({ forceStyle }) {
   const { style: chosen, buildings } = useMapStyle();
   const style = forceStyle ?? chosen;
   const [glFailed, setGlFailed] = useState(false);
+  const map = useMap();
+
+  // Fonte di orari e posizioni dei bus, accanto alle attribuzioni della mappa.
+  useEffect(() => {
+    map.attributionControl?.addAttribution(AMTAB_ATTRIBUTION);
+    return () => map.attributionControl?.removeAttribution(AMTAB_ATTRIBUTION);
+  }, [map]);
 
   // Segna lo stile attivo sulla pagina: il CSS rende "pixel" anche bus e pulsanti quando è l'8-bit
   useEffect(() => {

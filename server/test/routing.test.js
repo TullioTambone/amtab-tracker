@@ -7,6 +7,7 @@ import { Timetable } from '../src/routing/timetable.js';
 import { createPlanner, shapeSlice } from '../src/routing/planner.js';
 import { createRoutingRouter } from '../src/routing/router.js';
 import { createGeocoder, createPlaceIndex, searchStops } from '../src/routing/geocode.js';
+import { createWalker } from '../src/routing/walk.js';
 import { legLive } from '../src/routing/live.js';
 import { indexRealtime } from '../src/realtime.js';
 import { serviceMidnightMs, toServiceTime, prevDate } from '../src/routing/time.js';
@@ -239,4 +240,31 @@ test('ritardi live: si prende il bus in ritardo invece di aspettare il successiv
   const a = live.legs.find((l) => l.mode === 'bus');
   assert.equal(a.tripId, 'A1');
   assert.equal(a.departureTime, '2026-12-09T06:15:00.000Z'); // 07:10 + 5 min
+});
+
+test('percorso a piedi: tracciato dal router, cache, linea retta se non risponde', async () => {
+  const calls = [];
+  let fail = false;
+  const fetchImpl = async (url) => {
+    calls.push(String(url));
+    if (fail) throw new Error('This operation was aborted');
+    return { ok: true, json: async () => ({ code: 'Ok', routes: [{ distance: 812.4, duration: 600.2, geometry: { coordinates: [[16.87, 41.11], [16.871, 41.112], [16.872, 41.115]] } }] }) };
+  };
+  let t = 0;
+  const walker = createWalker({ fetchImpl, now: () => t });
+  await withRouter({ getRoutingInput: () => null, walker }, async (base) => {
+    let r = await fetch(`${base}/walk?from=41.11,16.87&to=41.115,16.872`);
+    const w = await r.json();
+    assert.deepEqual(w.path, [[41.11, 16.87], [41.112, 16.871], [41.115, 16.872]]);
+    assert.equal(w.distanceM, 812);
+    assert.match(calls[0], /\/route\/v1\/foot\/16\.87,41\.11;16\.872,41\.115\?/);
+    await fetch(`${base}/walk?from=41.11,16.87&to=41.115,16.872`);
+    assert.equal(calls.length, 1, 'seconda richiesta dalla cache');
+    assert.equal((await fetch(`${base}/walk?from=41.11,16.87&to=41.2,16.95`)).status, 400, 'oltre 3 km');
+    fail = true;
+    r = await fetch(`${base}/walk?from=41.12,16.87&to=41.121,16.871`);
+    assert.equal((await r.json()).path, null);
+    await fetch(`${base}/walk?from=41.13,16.87&to=41.131,16.871`);
+    assert.equal(calls.length, 2, 'dopo un errore il router viene saltato per un po\'');
+  });
 });

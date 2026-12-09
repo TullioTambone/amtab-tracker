@@ -4,20 +4,20 @@ import { MapContainer, CircleMarker } from 'react-leaflet';
 import BaseLayer from '../components/BaseLayer.jsx';
 import TopBar from '../components/TopBar.jsx';
 import RouteBadge from '../components/RouteBadge.jsx';
-import ArrivalGroups, { stopsAwayText } from '../components/ArrivalGroups.jsx';
+import ArrivalTimeline from '../components/ArrivalTimeline.jsx';
 import Icon from '../components/Icon.jsx';
 import Empty from '../components/Empty.jsx';
 import { getArrivals, getStop } from '../lib/api.js';
 import { usePolling } from '../lib/usePolling.js';
-import { groupArrivals, normalizeArrivals } from '../lib/arrivals.js';
-import { formatAgo, formatClock, formatDelay } from '../lib/time.js';
+import { normalizeArrivals } from '../lib/arrivals.js';
+import { lineUrl } from './TimetablePage.jsx';
+import { formatAgo } from '../lib/time.js';
 import { useFavorites, useRecents } from '../lib/storage.js';
 import { useNow } from '../lib/hooks.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
 import { haversineDistance, formatDistance, walkingMinutes } from '../lib/geo.js';
 import { useTheme } from '../theme/useTheme.js';
 import { REFRESH } from '../config.js';
-import Wait from '../components/Wait.jsx';
 import { cssVar } from '../theme/cssVar.js';
 
 export default function StopPage() {
@@ -26,7 +26,6 @@ export default function StopPage() {
   const navigate = useNavigate();
   const [stop, setStop] = useState(location.state?.stop?.id === id ? location.state.stop : null);
   const [stopError, setStopError] = useState(null);
-  const [view, setView] = useState(() => localStorage.getItem('stopView') || 'lines');
   const { isFav, toggle } = useFavorites();
   const { push } = useRecents();
   const geo = useGeolocation();
@@ -50,13 +49,8 @@ export default function StopPage() {
   const fetchArrivals = useCallback((o) => getArrivals(id, { ...o, limit: 40 }), [id]);
   const { data, error, loading, lastUpdate, refresh } = usePolling(fetchArrivals, REFRESH.arrivals, [fetchArrivals]);
 
-  const groups = data ? groupArrivals(data, { now }) : [];
   const timeline = data ? normalizeArrivals(data, now).slice(0, 25) : [];
-  const setV = (v) => {
-    setView(v);
-    localStorage.setItem('stopView', v);
-  };
-  const toRouteMap = (routeId) => navigate(`/?linea=${encodeURIComponent(routeId)}&fermata=${encodeURIComponent(id)}`);
+  const toLine = (routeId) => navigate(lineUrl(routeId, id));
 
   const dist = geo.position && stop && Number.isFinite(stop.lat) ? haversineDistance(geo.position.lat, geo.position.lon, stop.lat, stop.lon) : null;
   const fav = isFav(id);
@@ -97,7 +91,7 @@ export default function StopPage() {
             <h2 className="section-title small">Linee che passano qui</h2>
             <div className="badge-row">
               {stop.routes.map((r) => (
-                <RouteBadge key={r.id} label={r.shortName} color={r.color} textColor={r.textColor} onClick={() => toRouteMap(r.id)} />
+                <RouteBadge key={r.id} label={r.shortName} color={r.color} textColor={r.textColor} onClick={() => toLine(r.id)} />
               ))}
             </div>
           </section>
@@ -111,43 +105,10 @@ export default function StopPage() {
             </button>
           </div>
 
-          {data && timeline.length > 0 && (
-            <div className="segmented" role="tablist">
-              <button role="tab" aria-selected={view === 'lines'} className={view === 'lines' ? 'on' : ''} onClick={() => setV('lines')}>Per linea</button>
-              <button role="tab" aria-selected={view === 'time'} className={view === 'time' ? 'on' : ''} onClick={() => setV('time')}>In ordine di arrivo</button>
-            </div>
-          )}
-
           {!data && !error && <div className="card skeleton-card" />}
           {error && !data && <Empty icon="clock" title="Orari non disponibili" text={error.message} />}
           {data && timeline.length === 0 && <Empty icon="clock" title="Nessun bus a breve" text="Non ci sono passaggi previsti nei prossimi 90 minuti." />}
-
-          {view === 'lines' && groups.length > 0 && (
-            <div className="card"><ArrivalGroups groups={groups} onRoute={toRouteMap} /></div>
-          )}
-
-          {view === 'time' && timeline.length > 0 && (
-            <ul className="card timeline">
-              {timeline.map((a, i) => (
-                <li key={`${a.tripId}-${i}`}>
-                  <span className="tl-time">{formatClock(a.when)}</span>
-                  <RouteBadge label={a.routeShortName || a.routeId} color={a.routeColor} textColor={a.routeTextColor} size="sm" onClick={() => toRouteMap(a.routeId)} />
-                  <span className="tl-dest">
-                    {a.headsign ? `→ ${a.headsign}` : `Linea ${a.routeShortName || a.routeId}`}
-                    {a.realtime && a.delaySeconds != null && <small className={a.delaySeconds > 90 ? 'late' : 'ontime'}> {formatDelay(a.delaySeconds)}</small>}
-                    {a.realtime && a.stopsAway != null && <small className="muted"> · {stopsAwayText(a.stopsAway)}</small>}
-                  </span>
-                  <Wait arrival={a} />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {timeline.length > 0 && (
-            <p className="legend">
-              <span className="live-dot" /> posizione del bus in tempo reale · gli altri orari sono quelli programmati
-            </p>
-          )}
+          {timeline.length > 0 && <ArrivalTimeline arrivals={timeline} onRoute={toLine} />}
         </section>
       </main>
     </div>

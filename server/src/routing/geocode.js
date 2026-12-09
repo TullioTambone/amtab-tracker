@@ -14,7 +14,7 @@ import { distanceM } from '../geo.js';
 export const BARI_BBOX = { minLon: 16.65, minLat: 40.98, maxLon: 17.05, maxLat: 41.22 };
 const BARI_CENTER = { lat: 41.1171, lon: 16.8719 };
 
-class TtlCache {
+export class TtlCache {
   constructor(max = 500, ttlMs = 24 * 3600 * 1000) { this.max = max; this.ttl = ttlMs; this.m = new Map(); }
   get(k) {
     const e = this.m.get(k);
@@ -30,7 +30,7 @@ class TtlCache {
 }
 
 /** Serializza le chiamate rispettando un intervallo minimo. */
-function throttle(minGapMs) {
+export function throttle(minGapMs) {
   let chain = Promise.resolve();
   let last = 0;
   return (fn) => {
