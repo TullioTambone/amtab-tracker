@@ -24,6 +24,8 @@ export const getVehicles = (opts) => get('/vehicles', { ...opts, live: true });
 export const getStop = (id, opts) => get(`/stops/${enc(id)}`, opts);
 export const getArrivals = (id, opts = {}) => get(`/stops/${enc(id)}/arrivals${opts.limit ? `?limit=${opts.limit}` : ''}`, { ...opts, live: true });
 export const getRoute = (id, opts) => get(`/routes/${enc(id)}`, opts);
+/** Orario della linea nel giorno `date` (YYYYMMDD, default oggi). */
+export const getTimetable = (id, date, opts) => get(`/routes/${enc(id)}/timetable${date ? `?date=${date}` : ''}`, opts);
 
 // Al primo avvio il server può essere ancora in caricamento (503) o non raggiungibile:
 // si riprova da soli invece di lasciare la mappa senza fermate (~1 minuto in tutto).
@@ -66,6 +68,9 @@ export function planRoute(from, to, { time, signal } = {}) {
   if (time) p.set('time', time);
   return get(`/route?${p}`, { signal });
 }
+
+/** Tracciato a piedi lungo le strade tra due punti: { path: [[lat, lon], ...] } oppure { path: null }. */
+export const getWalk = (from, to, opts) => get(`/walk?from=${from.lat},${from.lon}&to=${to.lat},${to.lon}`, opts);
 
 /** Stato live delle tappe in bus di un itinerario (`legs` da liveLegsParam). */
 export const getRouteLive = (legs, opts) => get(`/route/live?legs=${encodeURIComponent(legs)}`, opts);

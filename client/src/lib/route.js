@@ -27,7 +27,7 @@ export function legChips(itinerary) {
 
 /** Punti [lat, lon] di una tappa, per disegnarla sulla mappa. */
 export function legPath(leg) {
-  if (leg.mode === 'bus' && Array.isArray(leg.path) && leg.path.length > 1) return leg.path; // lungo le strade
+  if (Array.isArray(leg.path) && leg.path.length > 1) return leg.path; // lungo le strade (bus e, quando arriva, a piedi)
   if (leg.mode === 'bus' && Array.isArray(leg.stops) && leg.stops.length > 1) return leg.stops.map((s) => [s.lat, s.lon]);
   return [[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]];
 }

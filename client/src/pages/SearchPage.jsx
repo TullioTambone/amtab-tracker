@@ -10,6 +10,7 @@ import { searchStops, searchRoutes } from '../lib/search.js';
 import { useGeolocation } from '../lib/useGeolocation.js';
 import { useRecents } from '../lib/storage.js';
 import AdsLink from '../components/AdsLink.jsx';
+import { lineUrl } from './TimetablePage.jsx';
 import PlaceResults, { usePlaces } from '../components/PlaceResults.jsx';
 
 export default function SearchPage() {
@@ -35,8 +36,8 @@ export default function SearchPage() {
   const { places, busy: placesBusy } = usePlaces(q, geo.position);
 
   return (
-    <div className="page with-tabs">
-      <TopBar title="Cerca" />
+    <div className="page">
+      <TopBar title="Cerca" back />
       <div className="searchbar">
         <Icon name="search" size={20} className="muted" />
         <input
@@ -79,7 +80,7 @@ export default function SearchPage() {
                 <h2 className="section-title"><Icon name="bus" size={18} /> Tutte le linee</h2>
                 <div className="badge-grid">
                   {routes.list.map((r) => (
-                    <RouteBadge key={r.id} label={r.shortName} color={r.color} textColor={r.textColor} size="lg" onClick={() => navigate(`/?linea=${encodeURIComponent(r.id)}`)} />
+                    <RouteBadge key={r.id} label={r.shortName} color={r.color} textColor={r.textColor} size="lg" onClick={() => navigate(lineUrl(r.id))} />
                   ))}
                 </div>
               </section>
@@ -101,13 +102,13 @@ export default function SearchPage() {
             <ul className="list">
               {routeResults.map((r) => (
                 <li key={r.id}>
-                  <button className="list-item" onClick={() => navigate(`/?linea=${encodeURIComponent(r.id)}`)}>
+                  <button className="list-item" onClick={() => navigate(lineUrl(r.id))}>
                     <RouteBadge label={r.shortName} color={r.color} textColor={r.textColor} />
                     <span className="li-text">
                       <strong>Linea {String(r.shortName).replace(/\/$/, '')}</strong>
                       <small>{r.longName}</small>
                     </span>
-                    <Icon name="map" size={18} className="muted" />
+                    <Icon name="chevron" size={18} className="muted" />
                   </button>
                 </li>
               ))}

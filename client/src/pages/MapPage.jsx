@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { lineUrl } from './TimetablePage.jsx';
 import { MapContainer, CircleMarker, Polyline, Circle, useMap, useMapEvents } from 'react-leaflet';
 import BaseLayer from '../components/BaseLayer.jsx';
 import BusLayer from '../components/BusLayer.jsx';
+import FitShapes from '../components/FitShapes.jsx';
 import StopSheet from '../components/StopSheet.jsx';
 import VehicleSheet from '../components/VehicleSheet.jsx';
 import RouteBadge from '../components/RouteBadge.jsx';
@@ -47,21 +49,13 @@ function Fly({ to, zoom = 16 }) {
   return null;
 }
 
-function FitShapes({ shapes }) {
-  const map = useMap();
-  useEffect(() => {
-    const pts = shapes.flat();
-    if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
-  }, [shapes, map]);
-  return null;
-}
-
 export default function MapPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const lineId = params.get('linea');
   const stopParam = params.get('fermata');
 
-  const { vehicles, error, loading, lastUpdate, refresh } = useLiveVehicles();
+  const { vehicles, error, loading, lastUpdate } = useLiveVehicles();
   const routes = useRoutes();
   const { stops } = useStops();
   const geo = useGeolocation();
@@ -195,6 +189,10 @@ export default function MapPage() {
 
         {/* Filtri linee */}
         <div className="map-top">
+          <Link to="/cerca" className="map-search">
+            <Icon name="search" size={20} className="muted" />
+            <span>Cerca fermata, via o linea</span>
+          </Link>
           <div className="line-chips" role="toolbar" aria-label="Filtra per linea">
             {line ? (
               <div className="line-active">
@@ -203,13 +201,14 @@ export default function MapPage() {
                   <strong>{line.longName || `Linea ${line.shortName ?? lineId}`}</strong>
                   <small>{shown.length} bus in servizio</small>
                 </span>
+                <Link className="icon-btn small" to={lineUrl(lineId)} aria-label="Orari della linea"><Icon name="clock" size={18} /></Link>
                 <button className="icon-btn small" onClick={() => setLine(null)} aria-label="Mostra tutte le linee"><Icon name="close" size={18} /></button>
               </div>
             ) : activeLines.length > 0 ? (
               activeLines.map((l) => (
-                <button key={l.id} className="chip" onClick={() => setLine(l.id)}>
+                <button key={l.id} className="chip" onClick={() => setLine(l.id)} aria-label={`Linea ${l.shortName}: ${l.n} bus in servizio`}>
                   <RouteBadge label={l.shortName} color={l.color} textColor={l.textColor} size="xs" />
-                  <span>{l.n}</span>
+                  <span>{l.n} bus</span>
                 </button>
               ))
             ) : (
@@ -225,9 +224,6 @@ export default function MapPage() {
           <ThemeToggle className="fab-sm" />
           <button className={`fab-sm ${stylesOpen ? 'on' : ''}`} onClick={() => { setStylesOpen((o) => !o); setSelectedStop(null); setSelectedVehicle(null); }} aria-label="Stile mappa" aria-expanded={stylesOpen}>
             <Icon name="layers" size={20} />
-          </button>
-          <button className="fab-sm" onClick={refresh} aria-label="Aggiorna posizioni">
-            {loading ? <span className="spinner sm" /> : <Icon name="refresh" size={20} />}
           </button>
           <button
             className={`fab-sm ${geo.position ? 'on' : ''}`}
@@ -263,7 +259,7 @@ export default function MapPage() {
             onClose={() => setSelectedStop(null)}
             sponsors={sponsors}
             onSponsor={(sp) => { setSelectedStop(null); setSponsor(sp); }}
-            onRoute={(id) => { setSelectedStop(null); setLine(id); }}
+            onRoute={(id) => navigate(lineUrl(id, selectedStop.id))}
           />
         )}
         {sponsor && <SponsorSheet key={sponsor.id} sponsor={sponsor} onClose={() => setSponsor(null)} />}

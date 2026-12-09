@@ -47,6 +47,9 @@ export const MAP_TILES = {
  *   con palette e strade spesse (src/map/retroStyle.js): insieme danno l'effetto "8-bit".
  * `crispLabels` disegna le scritte in un secondo livello a piena risoluzione, sopra la base pixelata.
  */
+/** Fonte dei dati di orari e bus in tempo reale, mostrata sulle mappe. */
+export const AMTAB_ATTRIBUTION = 'Dati: <a href="http://www.amtab.it/it/openmobilitydata" target="_blank" rel="noreferrer">AMTAB S.p.A.</a>';
+
 const OFM = 'https://tiles.openfreemap.org/styles';
 export const OFM_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';

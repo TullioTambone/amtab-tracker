@@ -4,7 +4,7 @@ import Icon from './Icon.jsx';
 const TABS = [
   { to: '/', label: 'Mappa', icon: 'map', end: true },
   { to: '/percorso', label: 'Percorso', icon: 'route' },
-  { to: '/cerca', label: 'Cerca', icon: 'search' },
+  { to: '/orari', label: 'Orari', icon: 'clock' },
 ];
 
 export default function TabBar() {
