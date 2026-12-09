@@ -8,6 +8,7 @@ import { BearingTracker, indexRealtime } from './realtime.js';
 import { createApp } from './app.js';
 import { createRoutingRouter } from './routing/router.js';
 import { createGeocoder } from './routing/geocode.js';
+import { createWalker } from './routing/walk.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -68,6 +69,7 @@ const routing = createRoutingRouter({
     return { gtfs, rtIndex: indexRealtime(vehicles.data ?? [], tripUpdates.data ?? []), nowMs: clock() };
   },
   geocoder: createGeocoder({ provider: config.geocoder, userAgent: config.geocoderUserAgent }),
+  walker: createWalker({ userAgent: config.geocoderUserAgent }),
   clock: () => clock(),
 });
 

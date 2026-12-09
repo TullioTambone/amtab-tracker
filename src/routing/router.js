@@ -1,11 +1,14 @@
 // Endpoint del calcolo percorso:
 //   GET /route?from=lat,lon&to=lat,lon[&time=ISO][&fromName=..][&toName=..]
 //   GET /geocode?q=testo[&lat=..&lon=..]
+//   GET /walk?from=lat,lon&to=lat,lon   tracciato a piedi lungo le strade ({ path } o { path: null })
 import express from 'express';
 import { Timetable } from './timetable.js';
 import { createPlanner } from './planner.js';
 import { createGeocoder, createPlaceIndex, searchStops, BARI_BBOX } from './geocode.js';
 import { legLive } from './live.js';
+import { createWalker } from './walk.js';
+import { distanceM } from '../geo.js';
 import { tripProgress } from '../realtime.js';
 
 const parsePoint = (v) => {
@@ -25,9 +28,10 @@ const inArea = (p) => p.lat >= SERVICE_AREA.minLat && p.lat <= SERVICE_AREA.maxL
  * @param {() => ({gtfs, rtIndex, nowMs})|null} [deps.getLiveContext]  GTFS + indice realtime per lo stato live dei bus
  * @param {ReturnType<typeof createGeocoder>} [deps.geocoder]
  * @param {ReturnType<typeof createPlaceIndex>} [deps.places]  vie e luoghi locali per i suggerimenti immediati
+ * @param {ReturnType<typeof createWalker>} [deps.walker]  percorsi a piedi lungo le strade
  * @param {() => number} [deps.clock]  "adesso" (in modalità fixtures segue l'orario dei feed di esempio)
  */
-export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder = createGeocoder(), places = createPlaceIndex(), clock = Date.now }) {
+export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder = createGeocoder(), places = createPlaceIndex(), walker = createWalker(), clock = Date.now }) {
   const router = express.Router();
   let cached = { input: null, tt: null, planner: null };
 
@@ -92,6 +96,16 @@ export function createRoutingRouter({ getRoutingInput, getLiveContext, geocoder 
       return res.status(400).json({ error: 'Parametro legs nel formato tripId:fermataSalita:fermataDiscesa' });
     }
     res.set('Cache-Control', 'no-store').json(legs.map(([t, b, a]) => legLive(ctx, t, b, a) ?? { tripId: t, status: 'unknown' }));
+  });
+
+  router.get('/walk', async (req, res) => {
+    const from = parsePoint(req.query.from);
+    const to = parsePoint(req.query.to);
+    if (!from || !to) return res.status(400).json({ error: 'Parametri from e to obbligatori nel formato lat,lon' });
+    // Solo tratti a piedi plausibili dentro l'area servita: niente uso del router come servizio generico.
+    if (!inArea(from) || !inArea(to) || distanceM(from.lat, from.lon, to.lat, to.lon) > 3000) return res.status(400).json({ error: 'Tratto a piedi non valido' });
+    const r = await walker.route(from, to);
+    res.set('Cache-Control', r ? 'public, max-age=86400' : 'no-store').json(r ?? { path: null });
   });
 
   router.get('/geocode', async (req, res, next) => {

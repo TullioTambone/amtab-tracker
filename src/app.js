@@ -4,6 +4,7 @@ import path from 'node:path';
 import { enrichVehicles, indexRealtime, stopArrivals } from './realtime.js';
 import { publicRoute, publicRouteShort, publicStop, searchRoutes, searchStops } from './search.js';
 import { compareRouteNames } from './gtfs/text.js';
+import { localYmd } from './gtfs/time.js';
 
 const pick = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const intParam = (v, def, min, max) => {
@@ -148,6 +149,16 @@ export function createApp({ vehicles, tripUpdates, gtfsStore = null, bearings = 
     res.json(list.map(publicRoute));
   });
 
+  // GET /api/routes/:id/timetable?date=YYYYMMDD -> corse del giorno per direzione.
+  // Va prima della rotta generica /routes/:id, che altrimenti catturerebbe anche "/timetable".
+  api.get(/^\/routes\/(.+)\/timetable$/, requireGtfs, staticCache, (req, res) => {
+    const g = gtfs();
+    const id = decodeURIComponent(req.params[0]);
+    if (!g.routes.has(id)) return res.status(404).json({ error: 'Linea non trovata' });
+    const date = /^\d{8}$/.test(req.query.date ?? '') ? req.query.date : localYmd(clock(), g.timezone);
+    res.json({ date, validFrom: g.validFrom, validTo: g.validTo, directions: routeTimetable(g, id, date) });
+  });
+
   // GET /api/routes/:id -> percorso (shapes) e fermate della linea. Gli id possono contenere "/" (es. "02/").
   api.get(/^\/routes\/(.+)$/, requireGtfs, staticCache, (req, res) => {
     const g = gtfs();
@@ -211,4 +222,41 @@ export function createApp({ vehicles, tripUpdates, gtfsStore = null, bearings = 
   });
 
   return app;
+}
+
+/**
+ * Corse attive della linea nel giorno, raggruppate per direzione. Ogni corsa è un array di
+ * orari (secondi dall'inizio del giorno di servizio, null se non passa) allineato a `stops`.
+ */
+export function routeTimetable(g, routeId, ymd) {
+  const active = g.activeServices(ymd);
+  const byDir = new Map();
+  for (const t of g.trips.values()) {
+    if (t.routeId !== routeId || !active.has(t.serviceId)) continue;
+    const d = t.directionId ?? 0;
+    if (!byDir.has(d)) byDir.set(d, []);
+    byDir.get(d).push(t);
+  }
+  return [...byDir.entries()].sort(([a], [b]) => a - b).map(([dir, trips]) => {
+    // Ordine fermate: corsa più lunga, poi le fermate delle altre corse non ancora viste.
+    // ponytail: le fermate extra finiscono in coda; basta finché le varianti sono rare.
+    const longest = trips.reduce((a, b) => (b.stopTimes.stopIds.length > a.stopTimes.stopIds.length ? b : a));
+    const stopIds = [...new Set([longest, ...trips].flatMap((t) => t.stopTimes.stopIds))];
+    const pos = new Map(stopIds.map((s, i) => [s, i]));
+    const rows = trips.map((t) => {
+      const row = new Array(stopIds.length).fill(null);
+      const st = t.stopTimes;
+      // Linee circolari: se la fermata si ripete conta il primo passaggio.
+      for (let i = st.stopIds.length - 1; i >= 0; i--) row[pos.get(st.stopIds[i])] = st.dep[i];
+      return row;
+    }).sort((a, b) => Math.min(...a.filter((x) => x !== null)) - Math.min(...b.filter((x) => x !== null)));
+    const heads = new Map();
+    for (const t of trips) if (t.headsign) heads.set(t.headsign, (heads.get(t.headsign) ?? 0) + 1);
+    return {
+      id: dir,
+      headsign: [...heads].sort((a, b) => b[1] - a[1])[0]?.[0] ?? g.stops.get(stopIds.at(-1)).name,
+      stops: stopIds.map((s) => ({ id: s, name: g.stops.get(s).name })),
+      trips: rows,
+    };
+  });
 }
